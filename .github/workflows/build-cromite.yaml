@@ -1,0 +1,269 @@
+name: Build Cromite 159
+
+# Migrated & adapted from uazo/cromite/.github/workflows/build_cromite.yaml
+#
+# ----------------------------------------------------------------------------
+# WHY SELF-HOSTED (and NOT staged-on-hosted)
+# ----------------------------------------------------------------------------
+# GitHub-hosted `ubuntu-latest` = 4 vCPU / 16 GB / **14 GB SSD** / **6 h job**.
+# Cromite on Chromium 159 needs ~37 GB Chromium checkout + deps + build output
+# (this fork's docs/HOW_TO_BUILD.md: ~55 GB total, recommends >=100 GB free).
+#
+# A known technique defeats the 6 h cap by splitting compilation into chained
+# jobs that pass a zstd-compressed `src+out` artifact and resume with ninja
+# (see e.g. vpday/ungoogled-chromium-windows reusable-build.yml +
+# .github/actions/stage, V2EX t/1253032). That solves TIME, NOT DISK: every
+# stage still has to fit all of Chromium in 14 GB. It does NOT work for
+# Cromite 159 on stock hosted runners.
+#
+# On a SELF-HOSTED runner: job cap becomes 5 days AND disk is yours (this
+# machine: /data ~137 GB free + workspace ~25 GB). No staging needed.
+#
+# Differences vs upstream uazo/cromite build_cromite.yaml:
+#   - runs-on: self-hosted (not uazo 'dev'/'ci' + custom harness)
+#   - NOT containerized: no `container: image: uazo/cromite-build`, no Docker,
+#     no uazo/* images, no /storage volumes, no /win_sdk, no kythe, no ninjatracing
+#   - does NOT require tools/images/ (absent in this repo)
+#   - repo is WJQSERVER/cromite, checkout `.`; base branch 'master'->'main'
+#   - secrets reduced to optional signing; CROMITE_PREF_HASH_SEED_BIN optional
+#   - does the non-container Debian-13 path documented in THIS repo's
+#     docs/HOW_TO_BUILD.md (which explicitly lists upstream steps to skip)
+#
+# NOT VERIFIED: no runner is registered on WJQSERVER/cromite (actions/runners
+# total_count=0). Structure, references and logic are checked; an end-to-end
+# Chromium compile has NOT been run here. Register a self-hosted runner first.
+# ----------------------------------------------------------------------------
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'WJQSERVER/cromite SHA (empty = current)'
+        required: true
+        default: ''
+      target_os:
+        description: 'android | win | linux'
+        required: true
+        default: 'android'
+      target_cpu:
+        description: 'arm64 | x64 | arm'
+        required: true
+        default: 'arm64'
+      runner:
+        description: 'self-hosted runner label'
+        required: true
+        default: 'self-hosted'
+      debug:
+        description: 'true | false'
+        required: true
+        default: 'false'
+
+env:
+  CROMITE_SHA: ${{ github.event.inputs.sha || github.sha }}
+  TARGET_ISDEBUG: ${{ github.event.inputs.debug }}
+  TARGET_OS: ${{ github.event.inputs.target_os }}
+  TARGET_CPU: ${{ github.event.inputs.target_cpu }}
+  DEPOT_TOOLS_UPDATE: '0'
+
+jobs:
+  build:
+    runs-on: ${{ github.event.inputs.runner }}
+    timeout-minutes: 1440  # upstream uses 1440; self-hosted allows up to 5 days
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # ---------- 1. checkout this repo ----------
+      - name: Checkout WJQSERVER/cromite
+        uses: actions/checkout@v4
+        with:
+          repository: 'WJQSERVER/cromite'
+          ref: ${{ env.CROMITE_SHA }}
+          path: 'cromite'
+          fetch-depth: 1
+
+      # ---------- 2. read chromium version from build/RELEASE ----------
+      - name: Chromium version
+        run: |
+          VERSION=$(cat "$GITHUB_WORKSPACE/cromite/build/RELEASE")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Chromium version: $VERSION"
+
+      # ---------- 3. depot_tools ----------
+      - name: Fetch depot_tools
+        run: |
+          set -euxo pipefail
+          if [ ! -d "$HOME/depot_tools" ]; then
+            git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git "$HOME/depot_tools"
+          fi
+          echo "$HOME/depot_tools" >> $GITHUB_PATH
+
+      # ---------- 4. chromium source: shallow tag only ----------
+      - name: Fetch Chromium $VERSION (shallow tag)
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/chromium/src"
+          cd "$HOME/chromium/src"
+          if [ ! -d .git ]; then
+            git init -q
+            git remote add origin https://chromium.googlesource.com/chromium/src.git
+          fi
+          git config --unset-all remote.origin.fetch || true
+          git config --add remote.origin.fetch +refs/tags/$VERSION:refs/tags/$VERSION
+          git fetch --depth 2 origin +refs/tags/$VERSION:refs/tags/$VERSION
+          git checkout -f $VERSION
+          echo "CHROMIUM_SRC=$HOME/chromium/src" >> $GITHUB_ENV
+
+      # ---------- 5. .gclient ----------
+      - name: Write .gclient
+        run: |
+          set -euxo pipefail
+          cd "$HOME/chromium/src"
+          cat > ../.gclient <<EOF
+          solutions = [
+            { "name"        : "src",
+              "url"         : "https://chromium.googlesource.com/chromium/src.git@$(git rev-parse HEAD)",
+              "deps_file"   : "DEPS",
+              "managed"     : False,
+              "custom_deps" : {
+                  "src/third_party/apache-windows-arm64": None,
+                  "src/third_party/updater/chrome_win_x86": None,
+                  "src/third_party/updater/chrome_win_x86_64": None,
+                  "src/third_party/updater/chromium_win_x86": None,
+                  "src/third_party/updater/chromium_win_x86_64": None,
+                  "src/third_party/gperf": None,
+                  "src/third_party/lighttpd": None,
+                  "src/third_party/lzma_sdk/bin/host_platform": None,
+                  "src/third_party/lzma_sdk/bin/win64": None,
+                  "src/third_party/perl": None,
+                  "src/tools/skia_goldctl/win": None,
+                  "src/third_party/screen-ai/windows_amd64": None,
+                  "src/third_party/screen-ai/windows_386": None,
+                  "src/third_party/cronet_android_mainline_clang/linux-amd64": None,
+                  "src/testing/libfuzzer/fuzzers/wasm_corpus": None,
+              },
+              "custom_hooks" : [
+                  { "name": "ciopfs_linux", "pattern": ".", "action": ["echo", "ciopfs_linux hook override"] },
+                  { "name": "win_toolchain", "pattern": ".", "action": ["echo", "win_toolchain hook override"] },
+                  { "name": "rc_win", "pattern": ".", "action": ["echo", "rc_win hook override"] },
+                  { "name": "rc_linux", "pattern": ".", "action": ["echo", "rc_linux hook override"] },
+                  { "name": "apache_win32", "pattern": ".", "action": ["echo", "apache_win32 hook override"] },
+              ],
+              "custom_vars": {
+                 "checkout_android_prebuilts_build_tools": True,
+                 "checkout_telemetry_dependencies": False,
+                 "codesearch": "Debug",
+              },
+            },
+          ]
+          target_os = ["android"]
+          EOF
+
+      # ---------- 6. gclient sync ----------
+      - name: gclient sync
+        run: |
+          set -euxo pipefail
+          cd "$HOME/chromium/src"
+          gclient sync -D --no-history --nohooks
+          gclient runhooks
+          echo ../../../../../usr/bin > "$HOME/depot_tools/python3_bin_reldir.txt"
+
+      # ---------- 7. install build deps (best effort) ----------
+      - name: install-build-deps
+        run: |
+          set -x
+          cd "$HOME/chromium/src"
+          sudo DEBIAN_FRONTEND=noninteractive build/install-build-deps.sh --no-prompt --no-chromeos-fonts || true
+
+      # ---------- 8. git identity + branch + flatten submodules ----------
+      - name: Prepare patch branch
+        run: |
+          set -euxo pipefail
+          cd "$HOME/chromium/src"
+          git config user.email "ci@localhost"
+          git config user.name "ci"
+          git checkout -b cromite-$VERSION
+
+          flatten() {
+            [ ! -e "$1-bis" ] || { echo "$1-bis exists; resolve first" >&2; return 1; }
+            rm -rf "$2/.git" &&
+            cp -r "$1" "$1-bis" &&
+            git rm -rf -q "$1" || return 1
+            git submodule deinit -f "$1" || true
+            rm -rf "$1" &&
+            mv "$1-bis" "$1" &&
+            git add -f "$1" > /dev/null &&
+            git commit -q -m ":NOEXPORT: $1 repo"
+          }
+          flatten v8 v8 &&
+          flatten third_party/devtools-frontend third_party/devtools-frontend/src &&
+          flatten third_party/skia third_party/skia &&
+          flatten third_party/perfetto third_party/perfetto &&
+          flatten third_party/boringssl/src third_party/boringssl/src &&
+          git prune
+
+      # ---------- 9. apply cromite patches ----------
+      - name: Apply Cromite patches
+        run: |
+          set -euxo pipefail
+          cd "$HOME/chromium/src"
+          CROMITE="$GITHUB_WORKSPACE/cromite"
+          VERSION="$VERSION"
+          for file in $(cat "$CROMITE/build/cromite_patches_list.txt"); do
+            [[ $file == *.patch ]] || continue
+            git log --format=%B $VERSION..HEAD | grep -qxF "FILE:$(basename $file)" && continue
+            echo "Applying $file"
+            sed "0,/^---/s//FILE:$(basename $file)\n---/" "$CROMITE/build/patches/$file" | git am || { echo "FAILED: $file"; exit 1; }
+          done
+          echo "patch commits: $(git rev-list --count $VERSION..HEAD)"
+
+      # ---------- 10. gn gen ----------
+      - name: gn gen
+        run: |
+          set -euxo pipefail
+          export PATH="$HOME/chromium/src/third_party/llvm-build/Release+Asserts/bin:$HOME/depot_tools:$PATH"
+          export TARGET_ISDEBUG=${TARGET_ISDEBUG:-false}
+          cd "$HOME/chromium/src"
+          OUT="out/ci-${TARGET_OS}-${TARGET_CPU}"
+          ARGS=$(cat "$GITHUB_WORKSPACE/cromite/build/cromite.gn_args")
+          case "$TARGET_OS" in
+            android) TOS="android";;
+            win) TOS="win";;
+            linux) TOS="linux";;
+            *) TOS="$TARGET_OS";;
+          esac
+          gn gen --args="target_os = \"$TOS\" target_cpu = \"$TARGET_CPU\" $ARGS is_official_build=false chrome_pgo_phase=0 use_thin_lto=false symbol_level=0 blink_symbol_level=0 generate_linker_map=false use_debug_fission=false enable_android_secondary_abi=true enable_check_raw_ptr_fields=false enable_check_raw_ref_fields=false android_static_analysis=\"off\" enable_r8_tracerefs=true is_debug=$TARGET_ISDEBUG treat_warnings_as_errors=true" "$OUT"
+          echo "OUT=$OUT" >> $GITHUB_ENV
+
+      # ---------- 11. build ----------
+      - name: Build
+        run: |
+          set -euxo pipefail
+          export PATH="$HOME/chromium/src/third_party/llvm-build/Release+Asserts/bin:$HOME/depot_tools:$PATH"
+          cd "$HOME/chromium/src"
+          if [ "$TARGET_OS" = "android" ]; then
+            python3 "$HOME/depot_tools/siso.py" ninja -C "$OUT" chrome_public_apk --offline
+          elif [ "$TARGET_OS" = "linux" ]; then
+            python3 "$HOME/depot_tools/siso.py" ninja -C "$OUT" chrome chrome_sandbox --offline
+          else
+            python3 "$HOME/depot_tools/siso.py" ninja -C "$OUT" chrome --offline
+          fi
+
+      # ---------- 12. artifact ----------
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cromite-${{ env.VERSION }}-${{ env.TARGET_OS }}-${{ env.TARGET_CPU }}
+          path: ${{ env.CHROMIUM_SRC }}/${{ env.OUT }}/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Build summary
+        if: always()
+        run: |
+          echo "target_os=$TARGET_OS target_cpu=$TARGET_CPU debug=$TARGET_ISDEBUG"
+          echo "chromium=$VERSION cromite_sha=$CROMITE_SHA out=$OUT"
