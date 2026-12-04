@@ -60,7 +60,7 @@ diff --git a/android_webview/java/src/org/chromium/android_webview/contextmenu/A
 diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/values/ids.xml
 --- a/chrome/android/java/res/values/ids.xml
 +++ b/chrome/android/java/res/values/ids.xml
-@@ -169,6 +169,7 @@ found in the LICENSE file.
+@@ -170,6 +170,7 @@ found in the LICENSE file.
  
      <!-- Menu item IDs for FullscreenActivities -->
      <item type="id" name="contextmenu_open_in_chrome" />
@@ -139,7 +139,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-@@ -648,6 +648,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -654,6 +654,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
          }
          if (mParams.isAnchor()) {
              ModelList linkGroup = new ModelList();
@@ -149,7 +149,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
              if (areMandatoryFlowsCompleted(getProfile())
                      && !isEmptyUrl(mParams.getUrl())
                      && UrlUtilities.isAcceptedScheme(mParams.getUrl())) {
-@@ -1444,6 +1447,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -1449,6 +1452,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                  title = mParams.getLinkText();
              }
              mItemDelegate.onReadLater(mParams.getUrl(), title);
@@ -161,7 +161,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
-@@ -453,6 +453,14 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -447,6 +447,14 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
          mTab.loadUrl(loadUrlParams);
      }
  
@@ -179,10 +179,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextM
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -518,6 +518,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -520,6 +520,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+     &kSettingsSearchCollapsibleSearchBox,
      &kShareCustomActionsInCCT,
      &kSharedIntentUI,
-     &kShortCircuitUnfocusAnimation,
 +    &blink::features::kShowAlwaysContextMenuOnLinks,
      &kShowTabListAnimations,
      &kSidePanelTopHairlineRefactorAndroid,
@@ -190,7 +190,7 @@ diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browse
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -700,6 +700,8 @@ public abstract class ChromeFeatureList {
+@@ -750,6 +750,8 @@ public abstract class ChromeFeatureList {
      public static final String MOST_VISITED_TILES_RESELECT = "MostVisitedTilesReselect";
      public static final String MOVE_TO_FRONT_IN_LAUNCH_INTENT_DISPATCHER =
              "MoveToFrontInLaunchIntentDispatcher";
@@ -199,7 +199,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
      public static final String NAVIGATION_LIST_MENU = "NavigationListMenu";
      // Enabled by syncer::kNewTabPageCustomizationThemeSync on C++ side.
      public static final String NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC =
-@@ -1336,6 +1338,8 @@ public abstract class ChromeFeatureList {
+@@ -1412,6 +1414,8 @@ public abstract class ChromeFeatureList {
                      MOVE_TO_FRONT_IN_LAUNCH_INTENT_DISPATCHER,
                      /* defaultValue= */ true,
                      /* defaultValueInTests= */ true);
@@ -208,7 +208,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
      public static final CachedFlag sNewTabPageCustomizationThemeSync =
              newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC, /* defaultValue= */ false);
      // Off like the native feature, also in development builds, which otherwise take
-@@ -1664,6 +1668,7 @@ public abstract class ChromeFeatureList {
+@@ -1744,6 +1748,7 @@ public abstract class ChromeFeatureList {
                      sSettingsInTabDesktop,
                      sSettingsInTabUrlNav,
                      sSettingsSearchCollapsibleSearchBox,
@@ -219,7 +219,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -1679,6 +1679,12 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -1695,6 +1695,12 @@ Your Google account may have other forms of browsing history like searches and a
        <message name="IDS_FORCE_TABLET_UI_TITLE" desc="Title of the preference that allows the user to update force tablet UI settings.">
          Force Tablet Mode
        </message>
@@ -232,7 +232,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
  
        <!-- Safety check -->
        <message name="IDS_PREFS_SAFETY_CHECK" desc="Title of the Safety check element in settings, allowing the user to check multiple areas of browser safety. [CHAR_LIMIT=32]">
-@@ -3295,6 +3301,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -3329,6 +3335,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_CONTEXTMENU_OPEN_IN_NEW_CHROME_TAB" desc="Context sensitive menu item to open the selected link in a new Chrome tab from Chrome Custom Tab. [CHAR_LIMIT=30]">
          Open in new Chrome tab
        </message>
@@ -245,7 +245,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 diff --git a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 --- a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 +++ b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
-@@ -29,6 +29,11 @@ found in the LICENSE file.
+@@ -30,6 +30,11 @@ found in the LICENSE file.
          android:summary="@string/page_zoom_always_show_preference_summary"
          android:title="@string/page_zoom_always_show_preference_title"/>
  
@@ -362,15 +362,15 @@ new file mode 100644
 diff --git a/third_party/blink/renderer/core/html/html_anchor_element.cc b/third_party/blink/renderer/core/html/html_anchor_element.cc
 --- a/third_party/blink/renderer/core/html/html_anchor_element.cc
 +++ b/third_party/blink/renderer/core/html/html_anchor_element.cc
-@@ -67,6 +67,7 @@
- #include "third_party/blink/renderer/core/loader/render_blocking_resource_manager.h"
+@@ -68,6 +68,7 @@
  #include "third_party/blink/renderer/core/navigation_api/navigation_api.h"
  #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/create_window.h"
 +#include "third_party/blink/renderer/core/page/context_menu_controller.h"
  #include "third_party/blink/renderer/core/page/page.h"
  #include "third_party/blink/renderer/core/scroll/scroll_into_view_util.h"
  #include "third_party/blink/renderer/core/speculation_rules/document_speculation_rules.h"
-@@ -400,6 +401,17 @@ void HTMLAnchorElementBase::NavigateToHyperlink(
+@@ -401,6 +402,17 @@ void HTMLAnchorElementBase::NavigateToHyperlink(
      bool is_trusted,
      base::TimeTicks platform_time_stamp,
      KURL completed_url) {
@@ -388,7 +388,7 @@ diff --git a/third_party/blink/renderer/core/html/html_anchor_element.cc b/third
    LocalDOMWindow* window = GetDocument().domWindow();
    if (!window) {
      return;
-@@ -430,6 +442,15 @@ void HTMLAnchorElementBase::NavigateToHyperlink(
+@@ -440,6 +452,15 @@ void HTMLAnchorElementBase::NavigateToHyperlink(
                   : mojom::blink::TriggeringEventInfo::kFromUntrustedEvent);
    frame_request.SetInputStartTime(platform_time_stamp);
  
@@ -404,7 +404,7 @@ diff --git a/third_party/blink/renderer/core/html/html_anchor_element.cc b/third
    Frame* target_frame =
        frame->Tree().FindOrCreateFrameForNavigation(frame_request, target).frame;
  
-@@ -465,7 +486,7 @@ bool HTMLAnchorElementBase::IsValidInterestInvoker(Element& target) const {
+@@ -475,7 +496,7 @@ bool HTMLAnchorElementBase::IsValidInterestInvoker(Element& target) const {
    return IsLink();
  }
  
@@ -413,7 +413,7 @@ diff --git a/third_party/blink/renderer/core/html/html_anchor_element.cc b/third
    event.SetDefaultHandled();
  
    // It's unclear whether synthesized middle-button "click" events should be
-@@ -536,12 +557,11 @@ void HTMLAnchorElementBase::HandleClick(MouseEvent& event) {
+@@ -546,12 +567,11 @@ void HTMLAnchorElementBase::HandleClick(MouseEvent& event) {
      return;
    }
  
@@ -430,7 +430,7 @@ diff --git a/third_party/blink/renderer/core/html/html_anchor_element.cc b/third
      // We distinguish single/double click with some modifiers.
      // See the comment of `EventHandler.delayed_navigation_task_handle_`.
      auto task_handle = PostDelayedCancellableTask(
-@@ -551,7 +571,9 @@ void HTMLAnchorElementBase::HandleClick(MouseEvent& event) {
+@@ -561,7 +581,9 @@ void HTMLAnchorElementBase::HandleClick(MouseEvent& event) {
      frame->GetEventHandler().SetDelayedNavigationTaskHandle(
          std::move(task_handle));
    } else {
@@ -484,7 +484,7 @@ diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_
  #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
  #include "third_party/blink/renderer/core/probe/core_probes.h"
  #include "third_party/blink/renderer/core/resize_observer/resize_observer_entry.h"
-@@ -907,6 +909,21 @@ void HTMLImageElement::DidFinishLayout() {
+@@ -918,6 +920,21 @@ void HTMLImageElement::DidFinishLayout() {
    }
  }
  
@@ -509,7 +509,7 @@ diff --git a/third_party/blink/renderer/core/html/html_image_element.cc b/third_
 diff --git a/third_party/blink/renderer/core/html/html_image_element.h b/third_party/blink/renderer/core/html/html_image_element.h
 --- a/third_party/blink/renderer/core/html/html_image_element.h
 +++ b/third_party/blink/renderer/core/html/html_image_element.h
-@@ -256,6 +256,8 @@ class CORE_EXPORT HTMLImageElement
+@@ -245,6 +245,8 @@ class CORE_EXPORT HTMLImageElement
  
    void AdjustStyle(ComputedStyleBuilder&) override;
  
@@ -542,7 +542,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.cc b/t
      mouse_event->SetDefaultHandled();
  }
  
-@@ -466,7 +468,8 @@ bool ContextMenuController::ShowContextMenu(
+@@ -484,7 +486,8 @@ bool ContextMenuController::ShowContextMenu(
      LocalFrame* frame,
      const PhysicalOffset& point,
      ui::mojom::blink::MenuSourceType source_type,
@@ -552,7 +552,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.cc b/t
    // Displaying the context menu in this function is a big hack as we don't
    // have context, i.e. whether this is being invoked via a script or in
    // response to user input (Mouse event WM_RBUTTONDOWN,
-@@ -489,6 +492,16 @@ bool ContextMenuController::ShowContextMenu(
+@@ -507,6 +510,16 @@ bool ContextMenuController::ShowContextMenu(
    if (!result.InnerNodeOrImageMapImage())
      return false;
  
@@ -569,7 +569,7 @@ diff --git a/third_party/blink/renderer/core/page/context_menu_controller.cc b/t
    // Clear any previously set cached results if we are resetting the hit test
    // result.
    image_selection_cached_result_ = nullptr;
-@@ -873,7 +886,7 @@ bool ContextMenuController::ShowContextMenu(
+@@ -907,7 +920,7 @@ bool ContextMenuController::ShowContextMenu(
  
    SetAutofillData(result.InnerNode(), data);
  

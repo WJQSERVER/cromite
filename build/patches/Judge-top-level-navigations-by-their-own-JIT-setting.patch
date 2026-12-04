@@ -23,7 +23,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/content/browser/renderer_host/navigation_request.cc b/content/browser/renderer_host/navigation_request.cc
 --- a/content/browser/renderer_host/navigation_request.cc
 +++ b/content/browser/renderer_host/navigation_request.cc
-@@ -4850,17 +4850,21 @@ UrlInfo NavigationRequest::GetUrlInfo() {
+@@ -4857,17 +4857,21 @@ UrlInfo NavigationRequest::GetUrlInfo() {
    // Compute the WebExposedIsolationInfo that will be bundled into UrlInfo.
    auto web_exposed_isolation_info = ComputeWebExposedIsolationInfo();
  

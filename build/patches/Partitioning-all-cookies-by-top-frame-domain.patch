@@ -47,7 +47,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3789,7 +3789,7 @@ bool ChromeContentBrowserClient::IsFullCookieAccessAllowed(
+@@ -3776,7 +3776,7 @@ bool ChromeContentBrowserClient::IsFullCookieAccessAllowed(
    scoped_refptr<content_settings::CookieSettings> cookie_settings =
        CookieSettingsFactory::GetForProfile(profile);
    if (!cookie_settings) {
@@ -59,7 +59,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/browser/net/profile_network_context_service.cc
 --- a/chrome/browser/net/profile_network_context_service.cc
 +++ b/chrome/browser/net/profile_network_context_service.cc
-@@ -1117,8 +1117,8 @@ ProfileNetworkContextService::CreateCookieManagerParams(
+@@ -1114,8 +1114,8 @@ ProfileNetworkContextService::CreateCookieManagerParams(
    // UI to interact with SameSite cookies on accounts.google.com, which is used
    // for displaying a list of available accounts on the NTP
    // (chrome://new-tab-page), etc.
@@ -70,7 +70,7 @@ diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/brow
  #if !BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/483614998): Granting Lens side panel is a temporary
    // exception to use SameSite cookies while it migrates to a <webview>
-@@ -1134,10 +1134,10 @@ ProfileNetworkContextService::CreateCookieManagerParams(
+@@ -1131,10 +1131,10 @@ ProfileNetworkContextService::CreateCookieManagerParams(
    // TODO(chlily): To be consistent with the content_settings version of
    // CookieSettings, we should probably also add kExtensionScheme to the list of
    // matching_scheme_cookies_allowed_schemes.
@@ -249,7 +249,7 @@ diff --git a/extensions/browser/api/cookies/cookies_helpers.cc b/extensions/brow
 diff --git a/net/cookies/canonical_cookie.cc b/net/cookies/canonical_cookie.cc
 --- a/net/cookies/canonical_cookie.cc
 +++ b/net/cookies/canonical_cookie.cc
-@@ -1116,10 +1116,6 @@ CanonicalCookie::IsCanonicalForFromStorage(
+@@ -1156,10 +1156,6 @@ CanonicalCookie::IsCanonicalForFromStorage(
      return Fail(CanonicalizationFailure::kEmptyNameWithAmbiguousValue);
    }
  
@@ -276,7 +276,7 @@ diff --git a/net/cookies/cookie_deletion_info.cc b/net/cookies/cookie_deletion_i
 diff --git a/net/cookies/cookie_monster.cc b/net/cookies/cookie_monster.cc
 --- a/net/cookies/cookie_monster.cc
 +++ b/net/cookies/cookie_monster.cc
-@@ -2294,6 +2294,7 @@ size_t CookieMonster::GarbageCollectPartitionedCookies(
+@@ -2299,6 +2299,7 @@ size_t CookieMonster::GarbageCollectPartitionedCookies(
    if (cookie_partition_it == partitioned_cookies_.end())
      return num_deleted;
  
@@ -287,7 +287,7 @@ diff --git a/net/cookies/cookie_monster.cc b/net/cookies/cookie_monster.cc
 diff --git a/net/cookies/cookie_util.cc b/net/cookies/cookie_util.cc
 --- a/net/cookies/cookie_util.cc
 +++ b/net/cookies/cookie_util.cc
-@@ -833,6 +833,7 @@ bool IsCookiePartitionedValid(
+@@ -842,6 +842,7 @@ bool IsCookiePartitionedValid(
      base::optional_ref<const GURL> url,
      bool secure,
      base::optional_ref<const CookiePartitionKey> partition_key) {
@@ -333,7 +333,7 @@ diff --git a/net/cookies/parsed_cookie.h b/net/cookies/parsed_cookie.h
 diff --git a/net/extras/sqlite/sqlite_persistent_cookie_store.cc b/net/extras/sqlite/sqlite_persistent_cookie_store.cc
 --- a/net/extras/sqlite/sqlite_persistent_cookie_store.cc
 +++ b/net/extras/sqlite/sqlite_persistent_cookie_store.cc
-@@ -857,6 +857,14 @@ bool SQLitePersistentCookieStore::Backend::DoInitializeDatabase() {
+@@ -856,6 +856,14 @@ bool SQLitePersistentCookieStore::Backend::DoInitializeDatabase() {
    if (!restore_old_session_cookies_)
      DeleteSessionCookiesOnStartup();
  
@@ -351,7 +351,7 @@ diff --git a/net/extras/sqlite/sqlite_persistent_cookie_store.cc b/net/extras/sq
 diff --git a/net/url_request/url_request.cc b/net/url_request/url_request.cc
 --- a/net/url_request/url_request.cc
 +++ b/net/url_request/url_request.cc
-@@ -1453,8 +1453,7 @@ StorageAccessStatusCache URLRequest::CalculateStorageAccessStatus() const {
+@@ -1443,8 +1443,7 @@ StorageAccessStatusCache URLRequest::CalculateStorageAccessStatus() const {
    // `deferred_redirect_info_` that has to be used when calculating new storage
    // access status.
    std::optional<net::cookie_util::StorageAccessStatus> storage_access_status =
@@ -364,7 +364,7 @@ diff --git a/net/url_request/url_request.cc b/net/url_request/url_request.cc
 diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_request_http_job.cc
 --- a/net/url_request/url_request_http_job.cc
 +++ b/net/url_request/url_request_http_job.cc
-@@ -1607,6 +1607,8 @@ bool URLRequestHttpJob::NeedsAuth() {
+@@ -1627,6 +1627,8 @@ bool URLRequestHttpJob::NeedsAuth() {
  }
  
  bool URLRequestHttpJob::NeedsRetryWithStorageAccess() {
@@ -410,7 +410,7 @@ diff --git a/services/network/cors/cors_url_loader.cc b/services/network/cors/co
 diff --git a/services/network/url_loader.cc b/services/network/url_loader.cc
 --- a/services/network/url_loader.cc
 +++ b/services/network/url_loader.cc
-@@ -2590,6 +2590,7 @@ bool URLLoader::ShouldSetLoadWithStorageAccess() const {
+@@ -2627,6 +2627,7 @@ bool URLLoader::ShouldSetLoadWithStorageAccess() const {
  
    auto determine_storage_access_load_outcome =
        [&]() -> net::cookie_util::ActivateStorageAccessLoadOutcome {
@@ -474,7 +474,7 @@ diff --git a/ui/webui/webui_allowlist.cc b/ui/webui/webui_allowlist.cc
      const url::Origin& top_level_origin,
      const std::vector<ContentSettingsPattern>& origin_patterns) {
 +  if ((true)) return;
-   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
  
 diff --git a/url/url_features.cc b/url/url_features.cc

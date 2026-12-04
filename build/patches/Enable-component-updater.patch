@@ -637,7 +637,7 @@ diff --git a/components/update_client/protocol_parser.cc b/components/update_cli
  namespace update_client {
  
  ProtocolParser::ProtocolParser() = default;
-@@ -48,6 +50,7 @@ void ProtocolParser::ParseError(std::string_view details) {
+@@ -62,6 +64,7 @@ void ProtocolParser::ParseError(std::string_view details) {
      errors_ += "\r\n";
    }
    errors_.append(details);
@@ -807,7 +807,7 @@ diff --git a/components/update_client/utils.cc b/components/update_client/utils.
 diff --git a/extensions/browser/sandboxed_unpacker.cc b/extensions/browser/sandboxed_unpacker.cc
 --- a/extensions/browser/sandboxed_unpacker.cc
 +++ b/extensions/browser/sandboxed_unpacker.cc
-@@ -916,7 +916,7 @@ bool SandboxedUnpacker::ValidateSignature(
+@@ -927,7 +927,7 @@ bool SandboxedUnpacker::ValidateSignature(
  
    const crx_file::VerifierResult result = crx_file::Verify(
        crx_path, required_format, std::vector<std::vector<uint8_t>>(), hash,

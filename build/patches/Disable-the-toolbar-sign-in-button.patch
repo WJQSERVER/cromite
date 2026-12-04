@@ -21,7 +21,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java b/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java
 --- a/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java
 +++ b/components/signin/public/android/java/src/org/chromium/components/signin/SigninFeatureMap.java
-@@ -34,12 +34,11 @@ public final class SigninFeatureMap extends FeatureMap {
+@@ -40,12 +40,11 @@ public final class SigninFeatureMap extends FeatureMap {
                      SigninFeatures.PROFILE_DISC_ON_ALL_PAGES,
                      /* defaultValue= */ true,
                      /* defaultValueInTests= */ true);
@@ -34,13 +34,13 @@ diff --git a/components/signin/public/android/java/src/org/chromium/components/s
 -                    /* defaultValue= */ true,
 -                    /* defaultValueInTests= */ true);
 +                    sInstance, SigninFeatures.SIGNIN_LEVEL_UP_BUTTON, /* defaultValue= */ false);
-     public static final CachedFlag sSupportForcedSigninPolicy =
-             new CachedFlag(
-                     sInstance,
+     public static final List<CachedFlag> sCachedFlags =
+             List.of(
+                     sFullscreenSigninMediatorStateMachine,
 diff --git a/components/signin/public/base/signin_switches.cc b/components/signin/public/base/signin_switches.cc
 --- a/components/signin/public/base/signin_switches.cc
 +++ b/components/signin/public/base/signin_switches.cc
-@@ -892,6 +892,7 @@ BASE_FEATURE(kSigninInterceptGraphicUpdate, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -917,6 +917,7 @@ BASE_FEATURE(kSigninInterceptGraphicUpdate, base::FEATURE_DISABLED_BY_DEFAULT);
  
  #if BUILDFLAG(IS_ANDROID)
  BASE_FEATURE(kSigninLevelUpButton, base::FEATURE_ENABLED_BY_DEFAULT);

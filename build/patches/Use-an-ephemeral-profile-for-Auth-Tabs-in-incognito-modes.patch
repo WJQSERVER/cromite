@@ -32,7 +32,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Auth
  import org.chromium.chrome.browser.IntentHandler;
  import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
  import org.chromium.chrome.browser.browserservices.intents.ColorProvider;
-@@ -106,7 +107,7 @@ public class AuthTabIntentDataProvider extends BrowserServicesIntentDataProvider
+@@ -107,7 +108,7 @@ public class AuthTabIntentDataProvider extends BrowserServicesIntentDataProvider
              builder.setAuthRedirectHost(redirectUrl.getHost());
              builder.setAuthRedirectPath(redirectUrl.getPath());
              builder.setCustomTabMode(
@@ -41,7 +41,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Auth
                              ? CustomTabProfileType.EPHEMERAL
                              : CustomTabProfileType.REGULAR);
              builder.setIsCloseButtonEnabled(true);
-@@ -288,6 +289,12 @@ public class AuthTabIntentDataProvider extends BrowserServicesIntentDataProvider
+@@ -297,6 +298,12 @@ public class AuthTabIntentDataProvider extends BrowserServicesIntentDataProvider
          return scaledBitmap;
      }
  

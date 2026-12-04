@@ -25,33 +25,33 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../layouts/LayoutManagerChromeTablet.java    | 12 ++++----
  ...ngling-Ptr-Detection-via-BackupRefPtr.grdp |  9 ++++++
  .../frame_sinks/frame_sink_manager_impl.cc    |  1 +
- .../webapps/AddToHomescreenMediator.java      |  4 +--
+ .../webapps/AddToHomescreenMediator.java      |  2 +-
  .../Enable-Partition-Alloc-BRP-Checks.inc     | 11 +++++++
  .../platform/wtf/allocator/partitions.cc      | 10 +------
- 14 files changed, 80 insertions(+), 29 deletions(-)
+ 14 files changed, 79 insertions(+), 28 deletions(-)
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Supporting-Dangling-Ptr-Detection-via-BackupRefPtr.grdp
  create mode 100644 cromite_flags/chrome/browser/about_flags_cc/Enable-Partition-Alloc-BRP-Checks.inc
 
 diff --git a/base/allocator/partition_alloc_features.cc b/base/allocator/partition_alloc_features.cc
 --- a/base/allocator/partition_alloc_features.cc
 +++ b/base/allocator/partition_alloc_features.cc
-@@ -100,6 +100,7 @@ BASE_FEATURE_PARAM(int,
-                    partition_alloc::internal::SlotSpanRingMaxSize::kMedium);
+@@ -106,6 +106,7 @@ BASE_FEATURE_PARAM(size_t,
+                    16 * 1024);
  
  BASE_FEATURE(kPartitionAllocWithAdvancedChecks, FEATURE_ENABLED_BY_DEFAULT);
 +SET_CROMITE_FEATURE_ENABLED(kPartitionAllocWithAdvancedChecks);
  constexpr FeatureParam<PartitionAllocWithAdvancedChecksEnabledProcesses>::Option
      kPartitionAllocWithAdvancedChecksEnabledProcessesOptions[] = {
          {PartitionAllocWithAdvancedChecksEnabledProcesses::kBrowserOnly,
-@@ -177,6 +178,7 @@ BASE_FEATURE(kPartitionAllocBackupRefPtr,
-              FEATURE_DISABLED_BY_DEFAULT
- #endif
+@@ -182,6 +183,7 @@ BASE_FEATURE(kPartitionAllocBackupRefPtr,
+ #endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_FEATURE_FLAG) ||
+         // PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR)
  );
 +SET_CROMITE_FEATURE_ENABLED(kPartitionAllocBackupRefPtr);
  
  constexpr FeatureParam<BackupRefPtrEnabledProcesses>::Option
      kBackupRefPtrEnabledProcessesOptions[] = {
-@@ -227,6 +229,7 @@ BASE_FEATURE(kPartitionAllocMemoryTagging,
+@@ -226,6 +228,7 @@ BASE_FEATURE(kPartitionAllocMemoryTagging,
               FEATURE_DISABLED_BY_DEFAULT
  #endif
  );
@@ -62,7 +62,7 @@ diff --git a/base/allocator/partition_alloc_features.cc b/base/allocator/partiti
 diff --git a/base/allocator/partition_alloc_support.cc b/base/allocator/partition_alloc_support.cc
 --- a/base/allocator/partition_alloc_support.cc
 +++ b/base/allocator/partition_alloc_support.cc
-@@ -332,6 +332,20 @@ void StartMemoryReclaimer(scoped_refptr<SequencedTaskRunner> task_runner) {
+@@ -336,6 +336,20 @@ void StartMemoryReclaimer(scoped_refptr<SequencedTaskRunner> task_runner) {
  std::map<std::string, std::string> ProposeSyntheticFinchTrials() {
    std::map<std::string, std::string> trials;
  
@@ -83,7 +83,7 @@ diff --git a/base/allocator/partition_alloc_support.cc b/base/allocator/partitio
  #if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
    trials.emplace("DanglingPointerDetector", "Enabled");
  #else
-@@ -343,13 +357,18 @@ std::map<std::string, std::string> ProposeSyntheticFinchTrials() {
+@@ -347,13 +361,18 @@ std::map<std::string, std::string> ProposeSyntheticFinchTrials() {
    trials.emplace("VectorRawPtrExperiment", "Disabled");
  
  #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
@@ -105,7 +105,7 @@ diff --git a/base/allocator/partition_alloc_support.cc b/base/allocator/partitio
      }
  #if BUILDFLAG(IS_ANDROID)
      BootloaderOverride bootloader_override = GetBootloaderOverride();
-@@ -985,10 +1004,7 @@ bool PartitionAllocSupport::ShouldEnablePartitionAllocWithAdvancedChecks(
+@@ -986,10 +1005,7 @@ bool PartitionAllocSupport::ShouldEnablePartitionAllocWithAdvancedChecks(
            base::features::kPartitionAllocWithAdvancedChecks)) {
      return false;
    }
@@ -181,7 +181,7 @@ diff --git a/base/profiler/stack_sampling_profiler.cc b/base/profiler/stack_samp
 diff --git a/build_overrides/partition_alloc.gni b/build_overrides/partition_alloc.gni
 --- a/build_overrides/partition_alloc.gni
 +++ b/build_overrides/partition_alloc.gni
-@@ -111,7 +111,7 @@ use_partition_alloc_as_malloc_default =
+@@ -112,7 +112,7 @@ use_partition_alloc_as_malloc_default =
  
  enable_backup_ref_ptr_support_default = use_partition_alloc_as_malloc_default
  
@@ -190,7 +190,7 @@ diff --git a/build_overrides/partition_alloc.gni b/build_overrides/partition_all
  
  enable_dangling_raw_ptr_checks_default =
      # The DanglingPointerDetector relies on BackupRefPtr:
-@@ -138,6 +138,7 @@ enable_dangling_raw_ptr_checks_default =
+@@ -139,6 +139,7 @@ enable_dangling_raw_ptr_checks_default =
      # Only the `android-rel` CQ bot has enforced DanglingPointerDetector checks
      # at the moment. The other Android bots are not ready for it yet.
      !is_android
@@ -216,7 +216,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
-@@ -840,8 +840,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -844,8 +844,8 @@ public class CompositorViewHolder extends FrameLayout
              mApplicationBottomInsetSupplier.getSupplier().removeObserver(mOnViewportInsetsChanged);
          }
  
@@ -282,21 +282,16 @@ diff --git a/components/viz/service/frame_sinks/frame_sink_manager_impl.cc b/com
 diff --git a/components/webapps/browser/android/java/src/org/chromium/components/webapps/AddToHomescreenMediator.java b/components/webapps/browser/android/java/src/org/chromium/components/webapps/AddToHomescreenMediator.java
 --- a/components/webapps/browser/android/java/src/org/chromium/components/webapps/AddToHomescreenMediator.java
 +++ b/components/webapps/browser/android/java/src/org/chromium/components/webapps/AddToHomescreenMediator.java
-@@ -114,12 +114,12 @@ class AddToHomescreenMediator implements AddToHomescreenViewDelegate {
+@@ -121,8 +121,8 @@ class AddToHomescreenMediator implements AddToHomescreenViewDelegate {
      }
  
      private void onFlowCompleted() {
-+        mOnFlowCompleted.run();
-+
-         if (mNativeAddToHomescreenMediator != 0) {
-             AddToHomescreenMediatorJni.get().destroy(mNativeAddToHomescreenMediator);
-             mNativeAddToHomescreenMediator = 0;
-         }
--
--        mOnFlowCompleted.run();
+-        destroy();
+         mOnFlowCompleted.run();
++        destroy();
      }
  
-     @NativeMethods
+     void destroy() {
 diff --git a/cromite_flags/chrome/browser/about_flags_cc/Enable-Partition-Alloc-BRP-Checks.inc b/cromite_flags/chrome/browser/about_flags_cc/Enable-Partition-Alloc-BRP-Checks.inc
 new file mode 100644
 --- /dev/null
@@ -316,10 +311,10 @@ new file mode 100644
 diff --git a/third_party/blink/renderer/platform/wtf/allocator/partitions.cc b/third_party/blink/renderer/platform/wtf/allocator/partitions.cc
 --- a/third_party/blink/renderer/platform/wtf/allocator/partitions.cc
 +++ b/third_party/blink/renderer/platform/wtf/allocator/partitions.cc
-@@ -87,16 +87,8 @@ partition_alloc::PartitionOptions PartitionOptionsFromFeatures() {
-   using partition_alloc::PartitionOptions;
+@@ -88,16 +88,8 @@ partition_alloc::PartitionOptions PartitionOptionsFromFeatures() {
  
- #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+ #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT) || \
+     PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR)
 -  const auto brp_mode = base::features::kBackupRefPtrModeParam.Get();
 -  const bool process_affected_by_brp_flag =
 -      base::features::kBackupRefPtrEnabledProcessesParam.Get() ==
@@ -331,7 +326,7 @@ diff --git a/third_party/blink/renderer/platform/wtf/allocator/partitions.cc b/t
 -                          (brp_mode == BackupRefPtrMode::kEnabled) &&
 -                          process_affected_by_brp_flag;
 +                              base::features::kPartitionAllocBackupRefPtr);
- #else  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-   const bool enable_brp = false;
- #endif
+ #else   // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT) ||
+         // PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR)
+   constexpr bool enable_brp = false;
 --

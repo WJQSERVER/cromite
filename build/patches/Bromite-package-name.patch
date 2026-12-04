@@ -10,10 +10,10 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/chrome_public_apk_tmpl.gni b/chrome/android/chrome_public_apk_tmpl.gni
 --- a/chrome/android/chrome_public_apk_tmpl.gni
 +++ b/chrome/android/chrome_public_apk_tmpl.gni
-@@ -26,7 +26,7 @@ declare_args() {
+@@ -24,7 +24,7 @@ declare_args() {
    # Android package name to use when compiling the public chrome targets
-   # (chrome_public_apk, trichrome_chrome_bundle, etc. as well as the
-   # *_bundle variants). This defaults to the Chromium browser package name.
+   # (chrome_public_apk, chrome_public_bundle, etc.). This defaults to the
+   # Chromium browser package name.
 -  chrome_public_manifest_package = "org.chromium.chrome"
 +  chrome_public_manifest_package = "org.bromite.bromite"
    if (use_stable_package_name) {

@@ -56,7 +56,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/android/tab_web_contents_delegate_android.cc b/chrome/browser/android/tab_web_contents_delegate_android.cc
 --- a/chrome/browser/android/tab_web_contents_delegate_android.cc
 +++ b/chrome/browser/android/tab_web_contents_delegate_android.cc
-@@ -795,7 +795,8 @@ void TabWebContentsDelegateAndroid::ExitPictureInPicture() {
+@@ -796,7 +796,8 @@ void TabWebContentsDelegateAndroid::ExitPictureInPicture() {
  
  bool TabWebContentsDelegateAndroid::IsBackForwardCacheSupported(
      content::WebContents& web_contents) {
@@ -94,7 +94,7 @@ diff --git a/components/content_settings/browser/page_specific_content_settings.
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/cookie_access_details.h"
  #include "content/public/browser/navigation_handle.h"
-@@ -649,6 +651,14 @@ PageSpecificContentSettings::PageSpecificContentSettings(content::Page& page,
+@@ -650,6 +652,14 @@ PageSpecificContentSettings::PageSpecificContentSettings(content::Page& page,
            GetWebContents()->GetPrimaryMainFrame()->GetStoragePartition(),
            delegate_->CreateBrowsingDataModelDelegate())) {
    observation_.Observe(map_.get());
@@ -109,7 +109,7 @@ diff --git a/components/content_settings/browser/page_specific_content_settings.
    if (page.GetMainDocument().GetLifecycleState() ==
        LifecycleState::kPrerendering) {
      updates_queued_during_prerender_ = std::make_unique<PendingUpdates>();
-@@ -1380,6 +1390,21 @@ void PageSpecificContentSettings::IncrementStatefulBounceCount() {
+@@ -1381,6 +1391,21 @@ void PageSpecificContentSettings::IncrementStatefulBounceCount() {
        ->NotifyStatefulBounceObservers();
  }
  
@@ -131,7 +131,7 @@ diff --git a/components/content_settings/browser/page_specific_content_settings.
  void PageSpecificContentSettings::OnContentSettingChanged(
      const ContentSettingsPattern& primary_pattern,
      const ContentSettingsPattern& secondary_pattern,
-@@ -1387,6 +1412,28 @@ void PageSpecificContentSettings::OnContentSettingChanged(
+@@ -1388,6 +1413,28 @@ void PageSpecificContentSettings::OnContentSettingChanged(
    if (IsEmbeddedPage())
      return;
  
@@ -171,7 +171,7 @@ diff --git a/components/content_settings/browser/page_specific_content_settings.
  #include "content/public/browser/allow_service_worker_result.h"
  #include "content/public/browser/page_user_data.h"
  #include "content/public/browser/render_frame_host.h"
-@@ -559,6 +560,9 @@ class PageSpecificContentSettings
+@@ -560,6 +561,9 @@ class PageSpecificContentSettings
                                 const ContentSettingsPattern& secondary_pattern,
                                 ContentSettingsType content_type) override;
  
@@ -181,7 +181,7 @@ diff --git a/components/content_settings/browser/page_specific_content_settings.
    // Clears settings changed by the user via PageInfo since the last navigation.
    void ClearContentSettingsChangedViaPageInfo();
  
-@@ -703,6 +707,10 @@ class PageSpecificContentSettings
+@@ -704,6 +708,10 @@ class PageSpecificContentSettings
    base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
        observation_{this};
  
@@ -275,7 +275,7 @@ diff --git a/content/browser/browsing_data/browsing_data_remover_impl.cc b/conte
  }  // namespace
  
  BrowsingDataRemoverImpl::BrowsingDataRemoverImpl(
-@@ -684,6 +732,14 @@ void BrowsingDataRemoverImpl::RemoveImpl(
+@@ -688,6 +736,14 @@ void BrowsingDataRemoverImpl::RemoveImpl(
      }
    }
  
@@ -290,7 +290,7 @@ diff --git a/content/browser/browsing_data/browsing_data_remover_impl.cc b/conte
    //////////////////////////////////////////////////////////////////////////////
    // Auth cache.
    if (remove_mask & DATA_TYPE_COOKIES) {
-@@ -847,6 +903,13 @@ void BrowsingDataRemoverImpl::Notify() {
+@@ -851,6 +907,13 @@ void BrowsingDataRemoverImpl::Notify() {
    CHECK(!task_queue_.empty(), base::NotFatalUntil::M159);
  
    const RemovalTask& task = task_queue_.front();

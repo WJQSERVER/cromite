@@ -19,7 +19,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
  import org.chromium.chrome.browser.tab.RequestDesktopUtils;
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab.TabDestroyStatus;
-@@ -827,7 +828,15 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -823,7 +824,15 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                                  return PriceDropNotificationManagerFactory.create(profile);
                              },
                              mRootUiCoordinator::getBookmarkBarVisibility,

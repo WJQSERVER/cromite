@@ -52,7 +52,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
  
  import("//build/config/android/config.gni")
  import("//build/config/cronet/config.gni")
-@@ -635,6 +638,7 @@ if (_is_default_toolchain) {
+@@ -614,6 +617,7 @@ if (_is_default_toolchain) {
        "//chrome/browser/xsurface:java",
        "//chrome/browser/xsurface_provider:dependency_provider_impl_java",
        "//chrome/browser/xsurface_provider:java",
@@ -60,7 +60,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
        "//components/android_autofill/browser:java",
        "//components/autofill/android:autofill_features_java",
        "//components/autofill/android:autofill_java",
-@@ -1634,6 +1638,7 @@ if (_is_default_toolchain) {
+@@ -1613,6 +1617,7 @@ if (_is_default_toolchain) {
        "//chrome/test/data/translate/",
        "//chrome/test/data/webauthn/",
        "//chrome/test/media_router/resources/",
@@ -68,7 +68,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
        "//components/test/data/autofill/",
        "//components/test/data/payments/",
        "//content/test/data/browsing_data/",
-@@ -2939,6 +2944,11 @@ if (_is_default_toolchain) {
+@@ -2962,6 +2967,11 @@ if (_is_default_toolchain) {
        ]
      }
  
@@ -80,7 +80,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
      # Used for testing only, should not be shipped to end users.
      if (enable_offline_pages_harness) {
        sources += [ "java/src/org/chromium/chrome/browser/offlinepages/evaluation/OfflinePageEvaluationBridge.java" ]
-@@ -3034,6 +3044,7 @@ if (_is_default_toolchain) {
+@@ -3057,6 +3067,7 @@ if (_is_default_toolchain) {
        "//chrome/browser/ui/android/webid:jni_headers",
        "//chrome/browser/util:jni_headers",
        "//chrome/browser/webauthn/android:jni_headers",
@@ -101,7 +101,7 @@ diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java
  
  import("//content/public/common/features.gni")
  
-@@ -68,6 +71,7 @@ chrome_java_sources = [
+@@ -70,6 +73,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/actor/ActorBackgroundActuationManager.java",
    "java/src/org/chromium/chrome/browser/actor/ActorForegroundServiceControllerImpl.java",
    "java/src/org/chromium/chrome/browser/actor/ActorForegroundServiceImpl.java",
@@ -153,7 +153,7 @@ new file mode 100644
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1512,6 +1512,11 @@ source_set("core") {
+@@ -1511,6 +1511,11 @@ source_set("core") {
        "platform_util_android.cc",
        "shell_integration_android.cc",
      ]

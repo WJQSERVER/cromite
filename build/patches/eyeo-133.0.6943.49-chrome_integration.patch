@@ -54,7 +54,7 @@ diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegat
  #include "chrome/common/buildflags.h"
  #include "chrome/common/channel_info.h"
  #include "chrome/common/chrome_constants.h"
-@@ -1924,7 +1929,7 @@ content::ContentBrowserClient*
+@@ -1931,7 +1936,7 @@ content::ContentBrowserClient*
  ChromeMainDelegate::CreateContentBrowserClient() {
  #if !defined(BUILDING_CHROME_RENDERER)
    chrome_content_browser_client_ =
@@ -76,7 +76,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
  
  import("//base/allocator/allocator.gni")
  import("//build/buildflag_header.gni")
-@@ -1001,6 +1004,8 @@ source_set("process_singleton_internal") {
+@@ -996,6 +999,8 @@ source_set("process_singleton_internal") {
  source_set("core") {
    sources = [
      "about_flags.cc",
@@ -85,7 +85,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
      "after_startup_task_utils.cc",
      "browser_about_handler.cc",
      "browser_process_impl.cc",
-@@ -1068,6 +1073,7 @@ source_set("core") {
+@@ -1063,6 +1068,7 @@ source_set("core") {
  
    deps = [
      ":active_use_util",
@@ -101,8 +101,8 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
      "//components/autofill/core/common:credit_card_number_validation",
      "//components/breadcrumbs/core:status",
      "//components/captive_portal/content",
-@@ -2929,6 +2936,8 @@ source_set("browser") {
-       "//chrome/browser/ui/android/tab_model:impl",
+@@ -2934,6 +2941,8 @@ source_set("browser") {
+       "//chrome/browser/ui/bookmarks/controllers/android",
        "//chrome/browser/ui/exclusive_access",
        "//chrome/browser/ui/side_panel/internal/android",
 +      "//components/adblock/android:java_bindings",
@@ -200,7 +200,7 @@ diff --git a/chrome/browser/android/BUILD.gn b/chrome/browser/android/BUILD.gn
 diff --git a/chrome/browser/android/tab_features.cc b/chrome/browser/android/tab_features.cc
 --- a/chrome/browser/android/tab_features.cc
 +++ b/chrome/browser/android/tab_features.cc
-@@ -140,6 +140,8 @@
+@@ -139,6 +139,8 @@
  #include "chrome/common/chrome_features.h"
  #include "chrome/common/chrome_isolated_world_ids.h"
  #include "components/actor/core/actor_features.h"
@@ -209,7 +209,7 @@ diff --git a/chrome/browser/android/tab_features.cc b/chrome/browser/android/tab
  #include "components/autofill/content/browser/content_autofill_client.h"
  #include "components/blocked_content/popup_blocker_tab_helper.h"
  #include "components/blocked_content/popup_opener_tab_helper.h"
-@@ -264,6 +266,11 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
+@@ -263,6 +265,11 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
    CreateSessionServiceTabHelper(web_contents);
    zoom::ZoomController::CreateForWebContents(web_contents);
    infobars::ContentInfoBarManager::CreateForWebContents(web_contents);
@@ -272,7 +272,7 @@ diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_brows
  
  #include "chrome/browser/chrome_browser_main.h"
  
-@@ -93,6 +97,7 @@
+@@ -94,6 +98,7 @@
  #include "chrome/common/profiler/thread_profiler_configuration.h"
  #include "chrome/grit/branded_strings.h"
  #include "chrome/installer/util/google_update_settings.h"
@@ -280,7 +280,7 @@ diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_brows
  #include "components/color/color_mixers.h"
  #include "components/device_event_log/device_event_log.h"
  #include "components/embedder_support/origin_trials/component_updater_utils.h"
-@@ -1907,8 +1912,11 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
+@@ -1938,8 +1943,11 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
    // Register WebUI configs before profile creation, so that profile-level
    // prewarming has access to registered WebUI data sources. Also login manager
    // on CrOS is called inside `PostProfileInit()`.
@@ -362,7 +362,7 @@ diff --git a/chrome/browser/prefs/chrome_pref_service_factory.cc b/chrome/browse
 diff --git a/chrome/browser/profiles/BUILD.gn b/chrome/browser/profiles/BUILD.gn
 --- a/chrome/browser/profiles/BUILD.gn
 +++ b/chrome/browser/profiles/BUILD.gn
-@@ -754,6 +754,7 @@ source_set("profiles_extra_parts_impl") {
+@@ -752,6 +752,7 @@ source_set("profiles_extra_parts_impl") {
      "//chrome/browser:browser_process",
      "//chrome/browser:chrome_browser_main",
      "//chrome/browser:font_pref",
@@ -384,7 +384,7 @@ diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
  
  #include "chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.h"
  
-@@ -299,6 +303,15 @@
+@@ -298,6 +302,15 @@
  #include "chrome/browser/webid/federated_identity_permission_context_factory.h"
  #include "chrome/common/buildflags.h"
  #include "chrome/common/chrome_features.h"
@@ -400,7 +400,7 @@ diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
  #include "components/autofill/content/browser/autofill_log_router_factory.h"
  #include "components/breadcrumbs/core/breadcrumbs_status.h"
  #include "components/captive_portal/core/buildflags.h"
-@@ -1039,6 +1052,15 @@ void ChromeBrowserMainExtraPartsProfiles::
+@@ -1044,6 +1057,15 @@ void ChromeBrowserMainExtraPartsProfiles::
    FederatedIdentityApiPermissionContextFactory::GetInstance();
    FederatedIdentityAutoReauthnPermissionContextFactory::GetInstance();
    FederatedIdentityPermissionContextFactory::GetInstance();
@@ -429,7 +429,7 @@ diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.
  
  import("//build/config/chrome_build.gni")
  import("//chrome/browser/buildflags.gni")
-@@ -442,6 +445,7 @@ group("dev_ui_resources") {
+@@ -443,6 +446,7 @@ group("dev_ui_resources") {
      "subresource_filter:resources",
      "suggest_internals:resources",
      "usb_internals:resources",
@@ -437,7 +437,7 @@ diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.
      "//components/actor/core/internals/resources",
      "//components/autofill/core/browser/autofill_and_password_manager_internals:resources",
      "//components/commerce/core/internals/resources",
-@@ -535,6 +539,7 @@ repack("dev_ui_paks") {
+@@ -532,6 +536,7 @@ repack("dev_ui_paks") {
      "$root_gen_dir/chrome/subresource_filter_internals_resources.pak",
      "$root_gen_dir/chrome/suggest_internals_resources.pak",
      "$root_gen_dir/chrome/usb_internals_resources.pak",

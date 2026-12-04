@@ -87,9 +87,9 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/baseline_policy_android_unittest.
  #include <sys/resource.h>
  #include <sys/stat.h>
  #include <sys/syscall.h>
-@@ -219,5 +220,65 @@ BPF_DEATH_TEST_C(BaselinePolicyAndroid,
-   TestUtils::HandlePostForkReturn(pid);
- }
+@@ -241,5 +242,65 @@ BPF_DEATH_TEST_C(BaselinePolicyAndroid,
+ #endif
+ #endif  // defined(__x86_64__)
  
 +class DenyExecMemoryBaselinePolicyAndroid : public BaselinePolicyAndroid {
 + public:
@@ -398,7 +398,7 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.c
  #include "base/allocator/partition_alloc_features.h"
  #include "base/check.h"
  #include "base/feature_list.h"
-@@ -292,6 +294,33 @@ ResultExpr RestrictMprotectFlags() {
+@@ -302,6 +304,33 @@ ResultExpr RestrictMprotectFlags() {
    return If((prot & ~kAllowedMask) == 0, Allow()).Else(CrashSIGSYS());
  }
  
@@ -435,7 +435,7 @@ diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.c
 diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h b/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
 --- a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
 +++ b/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
-@@ -52,6 +52,15 @@ SANDBOX_EXPORT bpf_dsl::ResultExpr RestrictMremapFlagsForODML();
+@@ -58,6 +58,15 @@ SANDBOX_EXPORT bpf_dsl::ResultExpr RestrictMremapFlagsForODML();
  // PROT_BTI | PROT_MTE is additionally allowed on 64-bit Arm.
  SANDBOX_EXPORT bpf_dsl::ResultExpr RestrictMprotectFlags();
  

@@ -29,7 +29,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../ChromeContextMenuPopulator.java           |   2 +-
  .../contextmenu/ContextMenuListView.java      |   3 +
  .../inline/BromiteInlineUpdateController.java |  19 +++-
- .../tabbed_mode/TabbedRootUiCoordinator.java  |   6 +-
+ .../tabbed_mode/TabbedRootUiCoordinator.java  |   5 +-
  chrome/app/extensions_strings.grdp            |   4 +-
  chrome/app/settings_strings.grdp              |   2 +-
  chrome/app/theme/chromium/BRANDING            |   8 +-
@@ -67,7 +67,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../Cromite-Branding.inc                      |   2 +
  tools/grit/grit/grd_reader.py                 |  37 +++++++
  .../java/strings/android_ui_strings.grd       |   2 +-
- 63 files changed, 249 insertions(+), 157 deletions(-)
+ 63 files changed, 246 insertions(+), 159 deletions(-)
  create mode 100644 cromite_flags/chrome/browser/flags/android/chrome_feature_list_cc/Cromite-Branding.inc
 
 diff --git a/build/BUILD.gn b/build/BUILD.gn
@@ -9139,7 +9139,7 @@ diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java
-@@ -660,8 +660,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -666,8 +666,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                              createManagedListItem(Item.OPEN_IN_NEW_TAB, isIncognitoForced);
                      ListItem openInNewTabInGroupItem =
                              createManagedListItem(Item.OPEN_IN_NEW_TAB_IN_GROUP, isIncognitoForced);
@@ -9208,34 +9208,23 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/omaha/inline/Br
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-@@ -199,6 +199,7 @@ import org.chromium.chrome.browser.tab.RequestDesktopUtils;
- import org.chromium.chrome.browser.tab.Tab;
- import org.chromium.chrome.browser.tab.TabAssociatedApp;
- import org.chromium.chrome.browser.tab.TabFavicon;
-+import org.chromium.chrome.browser.tab.TabLaunchType;
- import org.chromium.chrome.browser.tab.TabSelectionType;
- import org.chromium.chrome.browser.tab_bottom_sheet.CoBrowseViewFactory;
- import org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetManager;
-@@ -1353,12 +1354,13 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
-                                         && DeviceInfo.isDesktop()) {
-                                     return ActionType.NONE;
-                                 }
--                                if (TabAssociatedApp.isOpenedFromExternalApp(tab)) {
-+                                if (TabAssociatedApp.isOpenedFromExternalApp(tab)
-+                                        && tab.getLaunchType() == TabLaunchType.FROM_EXTERNAL_APP) {
-                                     return ActionType.EXIT_APP_AND_CLOSE_TAB;
-                                 }
-                                 return mBackButtonShouldCloseTabFn.apply(tab)
-                                         ? ActionType.CLOSE_TAB
--                                        : ActionType.EXIT_APP_ONLY;
-+                                        : ActionType.CLOSE_TAB;
-                             }
- 
-                             @Override
+@@ -1555,11 +1555,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+     @VisibleForTesting
+     @BackActionDelegate.ActionType
+     int getBackActionTypeForNonNavigableTab(Tab tab) {
+-        if (!mBackButtonShouldCloseTabFn.apply(tab)) {
+-            return BackActionDelegate.ActionType.EXIT_APP_ONLY;
+-        }
+         if (TabAssociatedApp.isOpenedFromExternalApp(tab)
+-                || tab.getLaunchType() == TabLaunchType.FROM_LAUNCHER_SHORTCUT) {
++                && tab.getLaunchType() == TabLaunchType.FROM_EXTERNAL_APP) {
+             return BackActionDelegate.ActionType.EXIT_APP_AND_CLOSE_TAB;
+         }
+         return BackActionDelegate.ActionType.CLOSE_TAB;
 diff --git a/chrome/app/extensions_strings.grdp b/chrome/app/extensions_strings.grdp
 --- a/chrome/app/extensions_strings.grdp
 +++ b/chrome/app/extensions_strings.grdp
-@@ -407,7 +407,7 @@
+@@ -413,7 +413,7 @@
      No recent activities
    </message>
    <message name="IDS_EXTENSIONS_NO_INSTALLED_ITEMS" desc="The message shown to the user on the Extensions settings page when there are no extensions or apps installed.">
@@ -9244,7 +9233,7 @@ diff --git a/chrome/app/extensions_strings.grdp b/chrome/app/extensions_strings.
    </message>
    <message name="IDS_EXTENSIONS_NO_DESCRIPTION" desc="The message shown to the user when an extension does not have any description.">
      No description provided
-@@ -551,7 +551,7 @@
+@@ -557,7 +557,7 @@
      My extensions
    </message>
    <message name="IDS_EXTENSIONS_SIDEBAR_DISCOVER_MORE" desc="The text displayed in the sidebar of the chrome://extensions page to open the Chrome Web Store to get more extensions.">
@@ -9353,7 +9342,7 @@ e)fqMZZ`3a)Ds&5H<cfp<0000<MNUMnLSTYHt&Yn8
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2301,6 +2301,7 @@ source_set("browser") {
+@@ -2303,6 +2303,7 @@ source_set("browser") {
      ":resources_util",
      ":unexpire_flags",
      "//base",
@@ -9364,7 +9353,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -1490,7 +1490,7 @@ activity_reporter::ActivityReporter* BrowserProcessImpl::activity_reporter() {
+@@ -1491,7 +1491,7 @@ activity_reporter::ActivityReporter* BrowserProcessImpl::activity_reporter() {
              base::BindRepeating([](const GURL& url) { return false; })),
          base::BindRepeating(&chrome::GetChannel), base::BindRepeating([] {
            std::string brand;
@@ -9376,7 +9365,7 @@ diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_pro
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -7518,7 +7518,7 @@ bool ChromeContentBrowserClient::HandleExternalProtocol(
+@@ -7592,7 +7592,7 @@ bool ChromeContentBrowserClient::HandleExternalProtocol(
      // are blocked in Blink (see TODO(deepakr) in FrameLoader). Receiving an
      // un-blocked direct launch scheme from a renderer document indicates a
      // compromised renderer.
@@ -9388,7 +9377,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubToolbarMediator.java b/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubToolbarMediator.java
 --- a/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubToolbarMediator.java
 +++ b/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubToolbarMediator.java
-@@ -91,7 +91,7 @@ public class HubToolbarMediator {
+@@ -98,7 +98,7 @@ public class HubToolbarMediator {
                              DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext));
  
                      int screenWidthDp = configuration.screenWidthDp;
@@ -9563,7 +9552,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
          // activators, including keyboard <Enter> key.
 -        super.onTouchEvent(event);
 -        return true;
-+        if (KeyboardUtils.isAndroidSoftKeyboardShowing(this)) {
++        if (KeyboardUtils.isAndroidSoftKeyboardObscuring(this)) {
 +            KeyboardUtils.hideAndroidSoftKeyboard(this);
 +            return true;
 +        }
@@ -9574,7 +9563,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -2465,7 +2465,7 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -2487,7 +2487,7 @@ Your Google account may have other forms of browsing history like searches and a
          About Chrome
        </message>
        <message name="IDS_LEGAL_INFORMATION_SUMMARY" desc="Summary for legal information" meaning="Android">
@@ -9583,7 +9572,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
        </message>
        <message name="IDS_APPLICATION_VERSION_TITLE" desc="Title for application version">
          Application version
-@@ -6132,7 +6132,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -6262,7 +6262,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
  
        <!-- Storage Preference UI strings for clearing storage. -->
        <message name="IDS_STORAGE_MANAGEMENT_ACTIVITY_LABEL" desc="Title for Chrome's Manage Space Activity.">
@@ -14552,7 +14541,7 @@ i?Ib$(ofrX17!1R|`h|N%TnD<%35@j2bgPM^i2nno*_EOI
 diff --git a/components/omnibox/browser/autocomplete_controller.cc b/components/omnibox/browser/autocomplete_controller.cc
 --- a/components/omnibox/browser/autocomplete_controller.cc
 +++ b/components/omnibox/browser/autocomplete_controller.cc
-@@ -1223,6 +1223,7 @@ bool AutocompleteController::ShouldRunProvider(
+@@ -1218,6 +1218,7 @@ bool AutocompleteController::ShouldRunProvider(
  
  #if BUILDFLAG(IS_ANDROID)
    if (omnibox::IsAndroidHubOrTabSearch(input_.current_page_classification())) {
@@ -15318,7 +15307,7 @@ diff --git a/components/webui/version/resources/about_version_mobile.css b/compo
 diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.cc
 --- a/content/child/runtime_features.cc
 +++ b/content/child/runtime_features.cc
-@@ -502,13 +502,16 @@ void ResolveInvalidConfigurations() {
+@@ -513,13 +513,16 @@ void ResolveInvalidConfigurations() {
    if (!base::FeatureList::IsEnabled(blink::features::kFencedFrames)) {
      WebRuntimeFeatures::EnableFencedFrames(false);
    }
@@ -15338,7 +15327,7 @@ diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.
          << "Fenced frames must be enabled in order to enable local "
             "unpartitioned "
          << "data access. Use --" << switches::kEnableFeatures << "="
-@@ -516,11 +519,18 @@ void ResolveInvalidConfigurations() {
+@@ -527,11 +530,18 @@ void ResolveInvalidConfigurations() {
      WebRuntimeFeatures::EnableFeatureFromString(
          "FencedFramesLocalUnpartitionedDataAccess", false);
    }

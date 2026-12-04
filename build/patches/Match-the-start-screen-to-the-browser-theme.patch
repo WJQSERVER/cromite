@@ -51,7 +51,7 @@ diff --git a/chrome/android/aapt2.config b/chrome/android/aapt2.config
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -169,6 +169,7 @@ import org.chromium.chrome.browser.modaldialog.TabModalLifetimeHandler;
+@@ -170,6 +170,7 @@ import org.chromium.chrome.browser.modaldialog.TabModalLifetimeHandler;
  import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
  import org.chromium.chrome.browser.multiwindow.MultiInstanceManagerFactory;
  import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -59,7 +59,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
  import org.chromium.chrome.browser.night_mode.SystemNightModeMonitor;
  import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
  import org.chromium.chrome.browser.night_mode.WebContentsDarkModeMessageController;
-@@ -1810,6 +1811,14 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -1807,6 +1808,14 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
  
          DeferredStartupHandler.getInstance()
                  .addDeferredTask(() -> MemoryPurgeManager.getInstance().start());
@@ -96,15 +96,15 @@ diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/b
  import android.content.SharedPreferences;
  import android.text.TextUtils;
  
-@@ -20,6 +21,7 @@ import org.chromium.base.ContextUtils;
- import org.chromium.base.ObserverList;
+@@ -21,6 +22,7 @@ import org.chromium.base.ObserverList;
+ import org.chromium.base.ThreadUtils;
  import org.chromium.build.annotations.NullMarked;
  import org.chromium.build.annotations.Nullable;
 +import org.chromium.components.browser_ui.styles.ChromeColors;
  
  /** Maintains and provides the night mode state for the entire application. */
  @JNINamespace("night_mode")
-@@ -52,6 +54,11 @@ class GlobalNightModeStateController
+@@ -53,6 +55,11 @@ class GlobalNightModeStateController
          mPreferenceListener =
                  (prefs, key) -> {
                      if (TextUtils.equals(key, UI_THEME_SETTING)) updateNightMode();

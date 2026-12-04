@@ -13,7 +13,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/glic/BUILD.gn b/chrome/browser/glic/BUILD.gn
 --- a/chrome/browser/glic/BUILD.gn
 +++ b/chrome/browser/glic/BUILD.gn
-@@ -1352,6 +1352,11 @@ if (!is_android) {
+@@ -1452,6 +1452,11 @@ if (!is_android) {
        "//content/test:test_support",
        "//ui/display:test_support",
      ]
@@ -37,7 +37,7 @@ diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/rend
        "//chrome/browser/context_hub",
        "//chrome/browser/contextual_tasks",
        "//chrome/browser/custom_handlers",
-@@ -286,7 +286,7 @@ static_library("test_support") {
+@@ -288,7 +288,7 @@ static_library("test_support") {
      ]
      public_deps += [ "//extensions/buildflags" ]
      deps += [
@@ -46,7 +46,7 @@ diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/rend
        "//chrome/browser/indigo",
      ]
    }
-@@ -397,7 +397,7 @@ if (!is_android) {
+@@ -407,7 +407,7 @@ if (!is_android) {
        ":test_support",
        "//base/test:test_support",
        "//chrome/browser",

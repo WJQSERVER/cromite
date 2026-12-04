@@ -32,10 +32,9 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../history/core/browser/history_service.h    |  8 +++
  components/history/core/common/pref_names.cc  |  4 ++
  components/history/core/common/pref_names.h   |  1 +
- .../history_embeddings/core/sql_database.cc   |  2 +-
  .../omnibox/browser/shortcuts_backend.cc      |  4 +-
  .../utility/safari_data_importer.cc           |  2 +-
- 22 files changed, 246 insertions(+), 18 deletions(-)
+ 21 files changed, 245 insertions(+), 17 deletions(-)
  create mode 100644 components/cromite_components_strings_grd/History-number-of-days-privacy-setting.grdp
 
 diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/android/java/res/xml/privacy_preferences.xml
@@ -170,7 +169,7 @@ diff --git a/chrome/browser/history/history_service_factory.cc b/chrome/browser/
 diff --git a/chrome/browser/profiles/profile_impl.cc b/chrome/browser/profiles/profile_impl.cc
 --- a/chrome/browser/profiles/profile_impl.cc
 +++ b/chrome/browser/profiles/profile_impl.cc
-@@ -413,6 +413,7 @@ std::unique_ptr<Profile> Profile::CreateProfile(const base::FilePath& path,
+@@ -403,6 +403,7 @@ std::unique_ptr<Profile> Profile::CreateProfile(const base::FilePath& path,
  void ProfileImpl::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
    registry->RegisterBooleanPref(prefs::kSavingBrowserHistoryDisabled, false);
@@ -181,7 +180,7 @@ diff --git a/chrome/browser/profiles/profile_impl.cc b/chrome/browser/profiles/p
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -1360,6 +1360,18 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -1376,6 +1376,18 @@ Your Google account may have other forms of browsing history like searches and a
        <message name="IDS_CLEAR_HISTORY_TITLE" desc="Title for Clear History in Clear Browsing Data dialog">
          Browsing history
        </message>
@@ -334,7 +333,7 @@ new file mode 100644
 diff --git a/components/history/core/browser/browsing_history_service.cc b/components/history/core/browser/browsing_history_service.cc
 --- a/components/history/core/browser/browsing_history_service.cc
 +++ b/components/history/core/browser/browsing_history_service.cc
-@@ -835,7 +835,7 @@ void BrowsingHistoryService::QueryComplete(
+@@ -906,7 +906,7 @@ void BrowsingHistoryService::QueryComplete(
      // Exhausted the local results; continue querying to get remote results.
      // Start querying at the point where local history ends.
      base::Time expiry_treshold =
@@ -343,7 +342,7 @@ diff --git a/components/history/core/browser/browsing_history_service.cc b/compo
      if (state->remote_end_time_for_continuation.is_null()) {
        state->remote_end_time_for_continuation = base::Time::Max();
      }
-@@ -930,7 +930,7 @@ void BrowsingHistoryService::RecordResultsMetrics(
+@@ -1057,7 +1057,7 @@ void BrowsingHistoryService::RecordResultsMetrics(
    // Count the number of local, remote, and combined entries, each split by
    // entries before vs after the local expiry threshold (90 days).
    const base::Time local_expiry_threshold =
@@ -355,7 +354,7 @@ diff --git a/components/history/core/browser/browsing_history_service.cc b/compo
 diff --git a/components/history/core/browser/expire_history_backend.cc b/components/history/core/browser/expire_history_backend.cc
 --- a/components/history/core/browser/expire_history_backend.cc
 +++ b/components/history/core/browser/expire_history_backend.cc
-@@ -391,7 +391,7 @@ const ExpiringVisitsReader*
+@@ -403,7 +403,7 @@ ExpireHistoryBackend::GetAutoSubframeVisitsReader() {
  
  void ExpireHistoryBackend::StartExpiringOldStuff(
      base::TimeDelta expiration_threshold) {
@@ -364,7 +363,7 @@ diff --git a/components/history/core/browser/expire_history_backend.cc b/compone
  
    // Remove all readers, just in case this was method was called before.
    readers_.clear();
-@@ -407,6 +407,11 @@ void ExpireHistoryBackend::StartExpiringOldStuff(
+@@ -419,6 +419,11 @@ void ExpireHistoryBackend::StartExpiringOldStuff(
    ScheduleExpire();
  }
  
@@ -374,9 +373,9 @@ diff --git a/components/history/core/browser/expire_history_backend.cc b/compone
 +}
 +
  void ExpireHistoryBackend::DeleteFaviconsIfPossible(DeleteEffects* effects) {
-   if (!favicon_db_)
+   if (!favicon_db_) {
      return;
-@@ -655,6 +660,12 @@ void ExpireHistoryBackend::DoExpireIteration() {
+@@ -675,6 +680,12 @@ void ExpireHistoryBackend::DoExpireIteration() {
      return;
    }
  
@@ -387,12 +386,12 @@ diff --git a/components/history/core/browser/expire_history_backend.cc b/compone
 +    return;
 +
    const ExpiringVisitsReader* reader = work_queue_.front();
-   bool more_to_expire = ExpireSomeOldHistory(
-       GetCurrentExpirationTime(), reader, kNumExpirePerIteration);
+   bool more_to_expire = ExpireSomeOldHistory(GetCurrentExpirationTime(), reader,
+                                              kNumExpirePerIteration);
 diff --git a/components/history/core/browser/expire_history_backend.h b/components/history/core/browser/expire_history_backend.h
 --- a/components/history/core/browser/expire_history_backend.h
 +++ b/components/history/core/browser/expire_history_backend.h
-@@ -82,6 +82,8 @@ class ExpireHistoryBackend {
+@@ -84,6 +84,8 @@ class ExpireHistoryBackend {
    // will continue until the object is deleted.
    void StartExpiringOldStuff(base::TimeDelta expiration_threshold);
  
@@ -404,7 +403,7 @@ diff --git a/components/history/core/browser/expire_history_backend.h b/componen
 diff --git a/components/history/core/browser/history_backend.cc b/components/history/core/browser/history_backend.cc
 --- a/components/history/core/browser/history_backend.cc
 +++ b/components/history/core/browser/history_backend.cc
-@@ -173,6 +173,10 @@ const int kCommitIntervalSeconds = 10;
+@@ -174,6 +174,10 @@ const int kCommitIntervalSeconds = 10;
  // deleting some.
  const int kMaxRedirectCount = 32;
  
@@ -415,7 +414,7 @@ diff --git a/components/history/core/browser/history_backend.cc b/components/his
  // The maximum number of days for which domain visit metrics are computed
  // each time HistoryBackend::GetDomainDiversity() is called.
  constexpr int kDomainDiversityMaxBacktrackedDays = 7;
-@@ -1398,6 +1402,26 @@ void HistoryBackend::InitImpl(
+@@ -1374,6 +1378,26 @@ void HistoryBackend::InitImpl(
    expirer_.StartExpiringOldStuff(base::Days(kExpireDaysThreshold));
  }
  
@@ -445,7 +444,7 @@ diff --git a/components/history/core/browser/history_backend.cc b/components/his
 diff --git a/components/history/core/browser/history_backend.h b/components/history/core/browser/history_backend.h
 --- a/components/history/core/browser/history_backend.h
 +++ b/components/history/core/browser/history_backend.h
-@@ -211,14 +211,9 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
+@@ -206,14 +206,9 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
    // Check if the transition should increment the typed_count of a visit.
    static bool IsTypedIncrement(ui::PageTransition transition);
  
@@ -460,7 +459,7 @@ diff --git a/components/history/core/browser/history_backend.h b/components/hist
    // Init must be called to complete object creation. This object can be
    // constructed on any thread, but all other functions including Init() must
    // be called on the history thread.
-@@ -255,6 +250,8 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
+@@ -250,6 +245,8 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
    void Init(bool force_fail,
              const HistoryDatabaseParams& history_database_params);
  
@@ -472,7 +471,7 @@ diff --git a/components/history/core/browser/history_backend.h b/components/hist
 diff --git a/components/history/core/browser/history_service.cc b/components/history/core/browser/history_service.cc
 --- a/components/history/core/browser/history_service.cc
 +++ b/components/history/core/browser/history_service.cc
-@@ -40,6 +40,9 @@
+@@ -41,6 +41,9 @@
  #include "base/time/time.h"
  #include "base/trace_event/trace_event.h"
  #include "build/build_config.h"
@@ -482,7 +481,7 @@ diff --git a/components/history/core/browser/history_service.cc b/components/his
  #include "components/history/core/browser/download_row.h"
  #include "components/history/core/browser/features.h"
  #include "components/history/core/browser/history_backend.h"
-@@ -564,6 +567,37 @@ base::CancelableTaskTracker::TaskId HistoryService::ScheduleDBTask(
+@@ -565,6 +568,37 @@ base::CancelableTaskTracker::TaskId HistoryService::ScheduleDBTask(
    return task_id;
  }
  
@@ -520,7 +519,7 @@ diff --git a/components/history/core/browser/history_service.cc b/components/his
  void HistoryService::ScheduleDBTaskForUI(
      base::OnceCallback<void(HistoryBackend*, URLDatabase*)> callback) {
    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-@@ -1484,6 +1518,9 @@ void HistoryService::Cleanup() {
+@@ -1538,6 +1572,9 @@ void HistoryService::Cleanup() {
      return;
    }
  
@@ -587,22 +586,10 @@ diff --git a/components/history/core/common/pref_names.h b/components/history/co
  extern const char kAllowDeletingBrowserHistory[];
  
  }  // namespace prefs
-diff --git a/components/history_embeddings/core/sql_database.cc b/components/history_embeddings/core/sql_database.cc
---- a/components/history_embeddings/core/sql_database.cc
-+++ b/components/history_embeddings/core/sql_database.cc
-@@ -180,7 +180,7 @@ sql::InitStatus SqlDatabase::InitInternal(const base::FilePath& storage_dir,
-   // Chrome is running, but it's possible to miss events or start Chrome after
-   // some down time, so this prevents long term accidental retention edge cases.
-   DeleteExpiredData(/*expiration_time=*/base::Time::Now() -
--                    base::Days(history::HistoryBackend::kExpireDaysThreshold));
-+                    base::Days(/*kExpireDaysThreshold*/ 90));
- 
-   // It's possible to get here without `embedder_metadata_` if forcing for
-   // data deletion. In that case, don't check or change meta table.
 diff --git a/components/omnibox/browser/shortcuts_backend.cc b/components/omnibox/browser/shortcuts_backend.cc
 --- a/components/omnibox/browser/shortcuts_backend.cc
 +++ b/components/omnibox/browser/shortcuts_backend.cc
-@@ -559,7 +559,7 @@ void ShortcutsBackend::ComputeDatabaseMetrics() {
+@@ -560,7 +560,7 @@ void ShortcutsBackend::ComputeDatabaseMetrics() {
    const base::Time now(base::Time::Now());
    for (const auto& shortcut_pair : shortcuts_map_) {
      if (now - shortcut_pair.second.last_access_time >
@@ -611,7 +598,7 @@ diff --git a/components/omnibox/browser/shortcuts_backend.cc b/components/omnibo
        num_old_shortcuts++;
      }
    }
-@@ -729,7 +729,7 @@ ShortcutsDatabase::ShortcutIDs ShortcutsBackend::GetShortcutsWithExpiredTime()
+@@ -730,7 +730,7 @@ ShortcutsDatabase::ShortcutIDs ShortcutsBackend::GetShortcutsWithExpiredTime()
    const base::Time now(base::Time::Now());
    for (const auto& guid_pair : guid_map_) {
      if (now - guid_pair.second->second.last_access_time >

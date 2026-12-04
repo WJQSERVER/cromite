@@ -23,7 +23,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -6192,8 +6192,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -6324,8 +6324,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
      }
  
      private void maybeInitializeXrSceneCoreSession() {
@@ -33,7 +33,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
              var xrSceneCoreSessionManager = assertNonNull(mXrSceneCoreSessionManagerSupplier.get());
              mXrSceneCoreSessionInitializer =
                      XrModule.getImpl()
-@@ -6208,8 +6207,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -6340,8 +6339,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
  
          XrSceneCoreSessionManager xrSceneCoreSessionManager = null;
          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -54,7 +54,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activit
  import org.chromium.components.embedder_support.contextmenu.ContextMenuUtils;
  import org.chromium.components.embedder_support.delegate.WebContentsDelegateAndroid.ImmersivePlaybackConfirmationCallback;
  import org.chromium.components.messages.MessageDispatcherProvider;
-@@ -756,6 +757,7 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
+@@ -760,6 +761,7 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
      @Override
      protected boolean isImmersivePlaybackEnabled() {
          return DeviceInfo.isXr()

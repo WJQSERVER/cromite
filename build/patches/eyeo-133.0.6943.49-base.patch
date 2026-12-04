@@ -77,7 +77,7 @@ Based on Chromium 133.0.6943.49
  .../content/browser/session_stats_impl.h      |   71 +
  .../resources/adblock_internals/BUILD.gn      |   32 +
  .../adblock_internals/adblock_internals.html  |   45 +
- .../adblock_internals/adblock_internals.ts    |   65 +
+ .../adblock_internals/adblock_internals.ts    |   69 +
  components/adblock/core/BUILD.gn              |  114 ++
  .../activeping_telemetry_topic_provider.cc    |  299 ++++
  .../activeping_telemetry_topic_provider.h     |   94 ++
@@ -119,7 +119,7 @@ Based on Chromium 133.0.6943.49
  .../persistent_filtering_configuration.cc     |  270 ++++
  .../persistent_filtering_configuration.h      |   84 +
  components/adblock/core/converter/BUILD.gn    |   50 +
- .../adblock/core/converter/converter_main.cc  |  117 ++
+ .../adblock/core/converter/converter_main.cc  |  118 ++
  .../core/converter/flatbuffer_converter.cc    |  153 ++
  .../core/converter/flatbuffer_converter.h     |   63 +
  .../adblock/core/converter/parser/BUILD.gn    |   47 +
@@ -240,7 +240,7 @@ Based on Chromium 133.0.6943.49
  tools/eyeo/update_git_grafts.py               |  138 ++
  tools/gritsettings/resource_ids.spec          |   12 +
  .../histograms/metadata/extensions/enums.xml  |    8 +-
- 236 files changed, 25500 insertions(+), 6 deletions(-)
+ 236 files changed, 25505 insertions(+), 6 deletions(-)
  create mode 100644 components/adblock/CHANGELOG.md
  create mode 100644 components/adblock/LICENSE
  create mode 100644 components/adblock/README.md
@@ -456,7 +456,7 @@ Based on Chromium 133.0.6943.49
 diff --git a/DEPS b/DEPS
 --- a/DEPS
 +++ b/DEPS
-@@ -313,6 +313,7 @@ vars = {
+@@ -305,6 +305,7 @@ vars = {
    'download_libvpx_testdata': False,
  
    'android_git': 'https://android.googlesource.com',
@@ -464,7 +464,7 @@ diff --git a/DEPS b/DEPS
    'aomedia_git': 'https://aomedia.googlesource.com',
    'boringssl_git': 'https://boringssl.googlesource.com',
    'chrome_git': 'https://chrome-internal.googlesource.com',
-@@ -565,6 +566,11 @@ vars = {
+@@ -557,6 +558,11 @@ vars = {
    # the commit queue can handle CLs rolling clusterfuzz-data
    # and whatever else without interference from each other.
    'clusterfuzz_data_revision':'db1fa22b3f283ddc2cbe9263651ba48fa5625d8e',
@@ -476,7 +476,7 @@ diff --git a/DEPS b/DEPS
    # Three lines of non-changing comments so that
    # the commit queue can handle CLs rolling agents-internal
    # and whatever else without interference from each other.
-@@ -1790,6 +1796,10 @@ deps = {
+@@ -1772,6 +1778,10 @@ deps = {
      'condition': 'checkout_android and checkout_src_internal',
    },
  
@@ -485,7 +485,7 @@ diff --git a/DEPS b/DEPS
 +  },
 +
    'src/docs/website': {
-     'url': Var('chromium_git') + '/website.git' + '@' + '47ee94275c3b0ad9a38c6724bd11eefba4b616ba',
+     'url': Var('chromium_git') + '/website.git' + '@' + 'd8303f620f61ba5c155466d46501d1c3e096c699',
    },
 diff --git a/LICENSE b/LICENSE
 --- a/LICENSE
@@ -512,8 +512,8 @@ diff --git a/LICENSE b/LICENSE
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -21,3 +21,15 @@ code should be in subdirectories of the product.
- 
+@@ -19,3 +19,15 @@ Android WebView, Ash). Even if these products have multiple executables, the
+ code should be in subdirectories of the product.
  
  If you found a bug, please file it at https://crbug.com/new.
 +
@@ -552,7 +552,7 @@ diff --git a/base/threading/thread_restrictions.h b/base/threading/thread_restri
  namespace ash {
  class LoginEventRecorder;
  class StartupCustomizationDocument;
-@@ -678,6 +685,8 @@ class BASE_EXPORT ScopedAllowBlocking {
+@@ -682,6 +689,8 @@ class BASE_EXPORT ScopedAllowBlocking {
    friend class ::ProfileIOSDirectoryBuilder;
  #endif
  
@@ -9709,7 +9709,7 @@ diff --git a/components/adblock/content/resources/adblock_internals/adblock_inte
 new file mode 100644
 --- /dev/null
 +++ b/components/adblock/content/resources/adblock_internals/adblock_internals.ts
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,69 @@
 +// This file is part of eyeo Chromium SDK,
 +// Copyright (C) 2006-present eyeo GmbH
 +//
@@ -9728,8 +9728,12 @@ new file mode 100644
 +import {getRequiredElement} from 'chrome://resources/js/util.js';
 +import {AdblockInternalsPageHandler} from './adblock_internals.mojom-webui.js';
 +
++// One pipe for the page: each getRemote() binds a new handler in the browser,
++// which destroys the previous one and drops its pending replies.
++const pageHandler = AdblockInternalsPageHandler.getRemote();
++
 +async function debugInfo(): Promise<string> {
-+  const info = await AdblockInternalsPageHandler.getRemote().getDebugInfo();
++  const info = await pageHandler.getDebugInfo();
 +  return info.debugInfo;
 +}
 +
@@ -9738,7 +9742,7 @@ new file mode 100644
 +}
 +
 +async function toggleTestpagesFLSubscription() {
-+  const info = await AdblockInternalsPageHandler.getRemote().toggleTestpagesFLSubscription();
++  const info = await pageHandler.toggleTestpagesFLSubscription();
 +  if (info.isSubscribed) {
 +    getRequiredElement('toggle-tp-fl-button').innerText = "Unsubscribe";
 +  } else {
@@ -9748,7 +9752,7 @@ new file mode 100644
 +}
 +
 +async function initializeTestpagesFLSubscriptionButtonText() {
-+  const info = await AdblockInternalsPageHandler.getRemote().isSubscribedToTestpagesFL();
++  const info = await pageHandler.isSubscribedToTestpagesFL();
 +  if (info.isSubscribed) {
 +    getRequiredElement('toggle-tp-fl-button').innerText = "Unsubscribe";
 +  } else {
@@ -13623,7 +13627,7 @@ diff --git a/components/adblock/core/converter/converter_main.cc b/components/ad
 new file mode 100644
 --- /dev/null
 +++ b/components/adblock/core/converter/converter_main.cc
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,118 @@
 +/*
 + * This file is part of eyeo Chromium SDK,
 + * Copyright (C) 2006-present eyeo GmbH
@@ -13649,6 +13653,7 @@ new file mode 100644
 +#include "base/files/file_path.h"
 +#include "base/files/file_util.h"
 +#include "base/logging.h"
++#include "base/logging/logging_settings.h"
 +#include "components/adblock/core/common/flatbuffer_data.h"
 +#include "components/adblock/core/converter/flatbuffer_converter.h"
 +#include "third_party/zlib/google/compression_utils.h"
@@ -26293,7 +26298,7 @@ diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/b
  
  #include "content/browser/renderer_host/render_frame_host_impl.h"
  
-@@ -3993,6 +3997,12 @@ void RenderFrameHostImpl::ExecuteJavaScriptMethod(
+@@ -3979,6 +3983,12 @@ void RenderFrameHostImpl::ExecuteJavaScriptMethod(
        std::move(callback));
  }
  
@@ -26320,7 +26325,7 @@ diff --git a/content/browser/renderer_host/render_frame_host_impl.h b/content/br
  
  #ifndef CONTENT_BROWSER_RENDERER_HOST_RENDER_FRAME_HOST_IMPL_H_
  #define CONTENT_BROWSER_RENDERER_HOST_RENDER_FRAME_HOST_IMPL_H_
-@@ -527,6 +531,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
+@@ -529,6 +533,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
                                 const std::u16string& method_name,
                                 base::ListValue arguments,
                                 JavaScriptResultCallback callback) override;
@@ -26343,7 +26348,7 @@ diff --git a/content/public/browser/render_frame_host.h b/content/public/browser
  
  #ifndef CONTENT_PUBLIC_BROWSER_RENDER_FRAME_HOST_H_
  #define CONTENT_PUBLIC_BROWSER_RENDER_FRAME_HOST_H_
-@@ -601,6 +605,9 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
+@@ -610,6 +614,9 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
    virtual void AddMessageToConsole(blink::mojom::ConsoleMessageLevel level,
                                     const std::string& message) = 0;
  
@@ -26392,7 +26397,7 @@ diff --git a/content/public/test/fake_local_frame.cc b/content/public/test/fake_
  
  #include "content/public/test/fake_local_frame.h"
  
-@@ -106,6 +110,9 @@ void FakeLocalFrame::RequestVideoFrameAtWithBoundsHint(
+@@ -105,6 +109,9 @@ void FakeLocalFrame::RequestVideoFrameAtWithBoundsHint(
  void FakeLocalFrame::PluginActionAt(const gfx::Point& location,
                                      blink::mojom::PluginActionType action) {}
  
@@ -26438,7 +26443,7 @@ diff --git a/extensions/browser/api/web_request/web_request_proxying_url_loader_
  #include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"
  
  #include <memory>
-@@ -514,7 +518,7 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnReceiveRedirect(
+@@ -515,7 +519,7 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnReceiveRedirect(
      AuthorizeBypassRedirectChecks();
    }
  
@@ -26508,7 +26513,7 @@ diff --git a/third_party/blink/public/mojom/frame/frame.mojom b/third_party/blin
  
  module blink.mojom;
  
-@@ -970,6 +974,10 @@ interface LocalFrame {
+@@ -989,6 +993,10 @@ interface LocalFrame {
    PluginActionAt(
        gfx.mojom.Point location, blink.mojom.PluginActionType action);
  
@@ -26648,8 +26653,8 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b
  
  #include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
  
-@@ -373,6 +377,14 @@ LocalFrameMojoHandler::LocalFrameMojoHandler(blink::LocalFrame& frame)
-                     WrapWeakPersistent(this)));
+@@ -376,6 +380,14 @@ LocalFrameMojoHandler::LocalFrameMojoHandler(blink::LocalFrame& frame)
+       WrapWeakPersistent(this)));
  }
  
 +void LocalFrameMojoHandler::InsertAbpElemhideStylesheet(
@@ -26677,7 +26682,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h b/
  
  #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_LOCAL_FRAME_MOJO_HANDLER_H_
  #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_LOCAL_FRAME_MOJO_HANDLER_H_
-@@ -113,6 +117,7 @@ class LocalFrameMojoHandler
+@@ -118,6 +122,7 @@ class LocalFrameMojoHandler
    void AddMessageToConsole(mojom::blink::ConsoleMessageLevel level,
                             const String& message,
                             bool discard_duplicates) final;
@@ -26688,7 +26693,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h b/
 diff --git a/third_party/blink/renderer/core/html/html_element.cc b/third_party/blink/renderer/core/html/html_element.cc
 --- a/third_party/blink/renderer/core/html/html_element.cc
 +++ b/third_party/blink/renderer/core/html/html_element.cc
-@@ -3793,7 +3793,13 @@ void HTMLElement::setSpellcheck(bool enable) {
+@@ -3802,7 +3802,13 @@ void HTMLElement::setSpellcheck(bool enable) {
  }
  
  void HTMLElement::click() {
@@ -27367,7 +27372,7 @@ diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_
  # This file is used to assign starting resource ids for resources and strings
  # used by Chromium.  This is done to ensure that resource ids are unique
  # across all the grd files.  If you are adding a new grd file, please add
-@@ -1423,6 +1427,14 @@
+@@ -1427,6 +1431,14 @@
    "components/user_scripts/browser/resources/browser_resources.grd": {
      "includes": [7625],
    },
@@ -27396,7 +27401,7 @@ diff --git a/tools/metrics/histograms/metadata/extensions/enums.xml b/tools/metr
  -->
  
  <!--
-@@ -221,7 +225,7 @@ Called by update_extension_histograms.py.-->
+@@ -215,7 +219,7 @@ Called by update_extension_histograms.py.-->
    <int value="19" label="APP_WINDOW_ON_MAXIMIZED"/>
    <int value="20" label="APP_WINDOW_ON_MINIMIZED"/>
    <int value="21" label="APP_WINDOW_ON_RESTORED"/>
@@ -27405,7 +27410,7 @@ diff --git a/tools/metrics/histograms/metadata/extensions/enums.xml b/tools/metr
    <int value="23" label="DELETED_AUDIO_MODEM_ON_TRANSMIT_FAIL"/>
    <int value="24" label="DELETED_AUDIO_ON_DEVICE_CHANGED"/>
    <int value="25" label="AUDIO_ON_DEVICES_CHANGED"/>
-@@ -3353,6 +3357,8 @@ Called by update_extension_permission.py.-->
+@@ -3348,6 +3352,8 @@ Called by update_extension_permission.py.-->
    <int value="273" label="kPublicSuffix"/>
    <int value="274" label="kEnterpriseWebrtc"/>
    <int value="275" label="kMimeTypesHandlerPdf"/>

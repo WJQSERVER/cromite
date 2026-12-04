@@ -23,38 +23,38 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  chrome/android/chrome_java_sources.gni        |    1 +
  .../chrome/browser/SwipeRefreshHandler.java   |   41 +
- ...ActivityTabWebContentsDelegateAndroid.java |   38 +-
- .../compositor/CompositorViewHolder.java      |  219 ++-
- .../ProtectedViewportScrollView.java          | 1446 +++++++++++++++++
+ ...ActivityTabWebContentsDelegateAndroid.java |   42 +-
+ .../compositor/CompositorViewHolder.java      |  394 +++-
+ .../ProtectedViewportScrollView.java          | 1701 +++++++++++++++++
  .../browser/tab/TabWebContentsObserver.java   |   17 +
  .../browser/flags/ChromeFeatureList.java      |    2 +-
  .../sAndroidProtectedKeyboardGeometry.java    |   35 +
- ...otectedKeyboardGeometryContentSetting.java |  104 ++
+ ...otectedKeyboardGeometryContentSetting.java |  104 +
  .../protected_keyboard_geometry.grdp          |   27 +
  .../protected_keyboard_geometry.inc           |   25 +
  .../protected_keyboard_geometry.inc           |    1 +
  .../android/overscroll_controller_android.cc  |   40 +
  .../android/overscroll_controller_android.h   |   11 +
- .../web_contents/web_contents_android.cc      |    6 +
- .../web_contents/web_contents_android.h       |    1 +
- .../content/browser/input/ImeAdapterImpl.java |  110 ++
- .../browser/webcontents/WebContentsImpl.java  |    8 +
- .../content_public/browser/WebContents.java   |    3 +
- .../browser/test/mock/MockWebContents.java    |    3 +
+ .../web_contents/web_contents_android.cc      |  164 ++
+ .../web_contents/web_contents_android.h       |   45 +
+ .../browser/webcontents/WebContentsImpl.java  |   54 +
+ .../content_public/browser/WebContents.java   |   32 +
+ .../browser/test/mock/MockWebContents.java    |    6 +
  .../Android-Protected-Keyboard-Geometry.inc   |   10 +
  .../protected_keyboard_geometry.inc           |    5 +
  .../Android-Protected-Keyboard-Geometry.inc   |    3 +
  .../Android-Protected-Keyboard-Geometry.inc   |    2 +
- .../public/mojom/input/input_handler.mojom    |    4 +
+ .../public/mojom/input/input_handler.mojom    |   20 +
+ .../blink/renderer/core/dom/document.cc       |    9 +
  .../core/frame/local_frame_mojo_handler.cc    |    7 +-
  .../renderer/core/frame/viewport_data.cc      |   14 +-
  .../blink/renderer/core/frame/viewport_data.h |    4 +-
- .../core/frame/web_frame_widget_impl.cc       |   20 +
- .../core/frame/web_frame_widget_impl.h        |    1 +
- third_party/blink/renderer/core/page/page.cc  |   25 +
+ .../core/frame/web_frame_widget_impl.cc       |  206 +-
+ .../core/frame/web_frame_widget_impl.h        |   59 +
+ third_party/blink/renderer/core/page/page.cc  |   29 +
  third_party/blink/renderer/core/page/page.h   |    2 +
- .../input/frame_widget_input_handler_impl.cc  |    9 +
- .../input/frame_widget_input_handler_impl.h   |    1 +
+ .../input/frame_widget_input_handler_impl.cc  |   58 +
+ .../input/frame_widget_input_handler_impl.h   |    4 +
  .../widget/input/input_handler_proxy.cc       |   28 +-
  .../widget/input/input_handler_proxy.h        |    8 +
  ui/android/event_forwarder.cc                 |   63 +
@@ -65,7 +65,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  ui/android/overscroll_refresh.h               |    5 +
  ui/android/overscroll_refresh_handler.cc      |   24 +
  ui/android/overscroll_refresh_handler.h       |    5 +
- 44 files changed, 2445 insertions(+), 30 deletions(-)
+ 44 files changed, 3361 insertions(+), 43 deletions(-)
  create mode 100644 chrome/android/java/src/org/chromium/chrome/browser/compositor/ProtectedViewportScrollView.java
  create mode 100644 chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/cromite/sAndroidProtectedKeyboardGeometry.java
  create mode 100644 components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/impl/CromiteProtectedKeyboardGeometryContentSetting.java
@@ -80,7 +80,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -341,6 +341,7 @@ chrome_java_sources = [
+@@ -343,6 +343,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/compositor/CompositorSurfaceManagerImpl.java",
    "java/src/org/chromium/chrome/browser/compositor/CompositorView.java",
    "java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java",
@@ -234,6 +234,17 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activit
      }
  
      @Override
+@@ -621,6 +635,10 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
+     @Override
+     public int getVirtualKeyboardHeight() {
+         if (mActivity == null) return 0;
++        // Never to a protected document, even if its renderer still reports resizes-content,
++        // nor when there is no holder to ask.
++        CompositorViewHolder viewHolder = mCompositorViewHolderSupplier.get();
++        if (viewHolder == null || viewHolder.isProtectedKeyboardGeometryEnabled(mTab)) return 0;
+ 
+         View rootView = mActivity.getWindow().getDecorView().getRootView();
+         WindowAndroid window = mTab.getWindowAndroid();
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
@@ -245,23 +256,23 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  import org.chromium.base.ObserverList;
  import org.chromium.base.TraceEvent;
  import org.chromium.base.metrics.RecordHistogram;
-@@ -70,6 +71,7 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutManagerHost;
- import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
+@@ -71,6 +72,7 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
  import org.chromium.chrome.browser.compositor.layouts.LayoutRenderHost;
+ import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
  import org.chromium.chrome.browser.flags.ChromeFeatureList;
 +import org.chromium.chrome.browser.flags.cromite.sAndroidProtectedKeyboardGeometry;
  import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
  import org.chromium.chrome.browser.fullscreen.FullscreenManager;
  import org.chromium.chrome.browser.layouts.EventFilter.EventType;
-@@ -81,6 +83,7 @@ import org.chromium.chrome.browser.tab.Tab;
- import org.chromium.chrome.browser.tab.TabHidingType;
+@@ -84,6 +86,7 @@ import org.chromium.chrome.browser.tab.TabHidingType;
+ import org.chromium.chrome.browser.tab.TabLaunchType;
  import org.chromium.chrome.browser.tab.TabObscuringHandler;
  import org.chromium.chrome.browser.tab.TabObserver;
 +import org.chromium.chrome.browser.tab.TabWebContentsObserver;
  import org.chromium.chrome.browser.tab_ui.TabContentManager;
  import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
  import org.chromium.chrome.browser.tabmodel.TabModel;
-@@ -97,9 +100,13 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
+@@ -100,9 +103,13 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
  import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
  import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
  import org.chromium.components.browser_ui.widget.TouchEventObserver;
@@ -275,7 +286,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  import org.chromium.components.embedder_support.view.ContentView;
  import org.chromium.components.prefs.PrefService;
  import org.chromium.content_public.browser.NavigationHandle;
-@@ -121,6 +128,7 @@ import org.chromium.ui.resources.ResourceManager;
+@@ -124,6 +131,7 @@ import org.chromium.ui.resources.ResourceManager;
  import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
  import org.chromium.ui.util.AccessibilityUtil;
  import org.chromium.ui.util.MotionEventUtils;
@@ -283,7 +294,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
  import java.util.ArrayList;
  import java.util.Collection;
-@@ -190,6 +198,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -193,6 +201,8 @@ public class CompositorViewHolder extends FrameLayout
      private LayoutManagerImpl mLayoutManager;
      private Activity mActivity;
      private CompositorView mCompositorView;
@@ -292,7 +303,20 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
      private boolean mContentOverlayVisiblity = true;
      private boolean mCanBeFocusable = true;
-@@ -285,7 +295,7 @@ public class CompositorViewHolder extends FrameLayout
+@@ -272,6 +282,12 @@ public class CompositorViewHolder extends FrameLayout
+     // that outset WebContents height. Used to clamp transient oversized innerHeight values while
+     // keyboard insets and Android layout are still catching up.
+     private @Nullable Integer mLastStableOutsetModeWebContentsHeight;
++    // True only during the sizing onFullscreenViewportSettled() makes: that sizing replaces the
++    // stable height above, keyboard or not, if it is of the current protected tab.
++    private boolean mRebaseStableOutsetModeWebContentsHeight;
++    // The viewport height when fullscreen last changed. A sizing at that height may still be of
++    // the old layout, with the keyboard accounted for the old way.
++    private int mViewportHeightAtFullscreenChange;
+     // Stable WebContents height in RESIZES_CONTENT mode while the virtual keyboard is closed.
+     private @Nullable Integer mKeyboardClosedStableWebContentsHeight;
+     // Stable WebContents height in RESIZES_CONTENT mode while the virtual keyboard is open.
+@@ -289,7 +305,7 @@ public class CompositorViewHolder extends FrameLayout
       * content can use APIs that can change this to cause the WebContents to be resized.
       */
      @VirtualKeyboardMode.EnumType
@@ -301,7 +325,17 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
      private @Nullable OnscreenContentProvider mOnscreenContentProvider;
  
-@@ -380,10 +390,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -368,6 +384,9 @@ public class CompositorViewHolder extends FrameLayout
+                     mContentViewScrolling = scrolling;
+                     updateInMotion();
+                     if (!scrolling) updateContentViewChildrenDimension();
++                    if (!scrolling && mProtectedViewport != null) {
++                        mProtectedViewport.onContentScrollEnded();
++                    }
+                 }
+ 
+                 @Override
+@@ -384,10 +403,11 @@ public class CompositorViewHolder extends FrameLayout
                  @Override
                  public void onDidFinishNavigationInPrimaryMainFrame(
                          Tab tab, NavigationHandle navigation) {
@@ -315,7 +349,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                      }
                  }
  
-@@ -448,6 +459,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -452,6 +472,8 @@ public class CompositorViewHolder extends FrameLayout
  
      @org.chromium.build.annotations.Initializer
      private void internalInit() {
@@ -324,7 +358,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          addOnLayoutChangeListener(
                  (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                      Tab tab = getCurrentTab();
-@@ -483,8 +496,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -487,8 +509,8 @@ public class CompositorViewHolder extends FrameLayout
                  });
  
          mCompositorView = new CompositorView(getContext(), this);
@@ -335,7 +369,62 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  mCompositorView,
                  0,
                  new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-@@ -859,6 +872,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -569,9 +591,10 @@ public class CompositorViewHolder extends FrameLayout
+ 
+         if (mShowingFullscreen == isInFullscreen) return;
+         mShowingFullscreen = isInFullscreen;
++        mViewportHeightAtFullscreenChange = getViewportSize().y;
+ 
+         if (mSystemUiFullscreenResizeRunnable == null) {
+-            mSystemUiFullscreenResizeRunnable = this::handleWindowInsetChanged;
++            mSystemUiFullscreenResizeRunnable = this::onFullscreenViewportSettled;
+         } else {
+             assumeNonNull(getHandler()).removeCallbacks(mSystemUiFullscreenResizeRunnable);
+         }
+@@ -582,10 +605,29 @@ public class CompositorViewHolder extends FrameLayout
+         //
+         // SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS was chosen by increasing the time until the UI did
+         // not reliably jump from updating the viewport too early.
+-        long delay = layoutFullscreen ? SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS : 0;
++        // A protected document takes its new neutral height then, so it waits as well.
++        long delay =
++                layoutFullscreen || isProtectedKeyboardGeometryEnabled()
++                        ? SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS
++                        : 0;
+         postDelayed(mSystemUiFullscreenResizeRunnable, delay);
+     }
+ 
++    private void onFullscreenViewportSettled() {
++        handleWindowInsetChanged();
++        // With the keyboard up, the stable height would keep the size from before fullscreen
++        // changed until the keyboard closes. A layout of the new state gives the new neutral
++        // height now. At the recorded height the layout may be the old one: keep the old height.
++        if (!isProtectedKeyboardGeometryEnabled()
++                || getViewportSize().y == mViewportHeightAtFullscreenChange) {
++            return;
++        }
++        mRebaseStableOutsetModeWebContentsHeight = true;
++        updateWebContentsSize(getCurrentTab());
++        // Only that sizing may rebase: a later one can follow a change of the keyboard's height.
++        mRebaseStableOutsetModeWebContentsHeight = false;
++    }
++
+     private static boolean isFullscreenApiMigrationEnabled() {
+         if (ChromeFeatureList.sFullscreenInsetsApiMigration.isEnabled()) return true;
+         return DeviceInfo.isAutomotive()
+@@ -816,7 +858,10 @@ public class CompositorViewHolder extends FrameLayout
+                 Tab tab = getCurrentTab();
+                 if (tab != null && tab.getWebContents() != null) {
+                     notifyVirtualKeyboardOverlayGeometryChangeEvent(
+-                            getWidth(), getHeight(), tab.getWebContents());
++                            getWidth(),
++                            getHeight(),
++                            tab.getWebContents(),
++                            isProtectedKeyboardGeometryEnabled(tab));
+                 }
+             }
+         }
+@@ -867,6 +912,8 @@ public class CompositorViewHolder extends FrameLayout
              PrefService prefService) {
          mActivity = assumeNonNull(windowAndroid.getActivity().get());
          mCompositorView.initNativeCompositor(windowAndroid, tabContentManager);
@@ -344,7 +433,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
          if (mControlContainer != null) {
              mCompositorView
-@@ -933,6 +948,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -941,6 +988,11 @@ public class CompositorViewHolder extends FrameLayout
              if (o.onInterceptTouchEvent(e)) return true;
          }
  
@@ -356,29 +445,40 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          if (mLayoutManager == null) return false;
  
          int actionMasked = SPenSupport.convertSPenEventAction(e.getActionMasked());
-@@ -1086,9 +1106,123 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1094,9 +1146,216 @@ public class CompositorViewHolder extends FrameLayout
          return handled;
      }
  
 +
 +    private boolean isProtectedKeyboardGeometryEnabled() {
-+        if (!sAndroidProtectedKeyboardGeometry.getInstance().isEnabled()) return false;
-+        WebContents webContents = getWebContents();
-+        if (mTabVisible == null || webContents == null || webContents.isDestroyed()) return true;
++        return isProtectedKeyboardGeometryEnabled(mTabVisible, getWebContents());
++    }
 +
-+        TabWebContentsObserver observer = TabWebContentsObserver.from(mTabVisible);
++    /** Returns whether the keyboard geometry protection is on for the document in a tab. */
++    public boolean isProtectedKeyboardGeometryEnabled(@Nullable Tab tab) {
++        return isProtectedKeyboardGeometryEnabled(tab, tab != null ? tab.getWebContents() : null);
++    }
++
++    private boolean isProtectedKeyboardGeometryEnabled(
++            @Nullable Tab tab, @Nullable WebContents webContents) {
++        if (!sAndroidProtectedKeyboardGeometry.getInstance().isEnabled()) return false;
++        if (tab == null || webContents == null || webContents.isDestroyed()) return true;
++
++        TabWebContentsObserver observer = TabWebContentsObserver.from(tab);
 +        Boolean enabled = observer.getProtectedKeyboardGeometryEnabledForCurrentDocument();
 +        if (enabled != null) return enabled;
 +
 +        GURL url = webContents.getLastCommittedUrl();
 +        enabled = true;
-+        if (UrlUtilities.isInternalScheme(url)
++        // An about: document is web content: its opener can write into it.
++        if ((UrlUtilities.isInternalScheme(url)
++                        && !UrlConstants.ABOUT_SCHEME.equals(url.getScheme()))
 +                || UrlConstants.CHROME_EXTENSION_SCHEME.equals(url.getScheme())) {
 +            enabled = false;
 +        } else if (!url.isEmpty()) {
 +            @ContentSetting
 +            int setting = WebsitePreferenceBridge.getContentSetting(
-+                    mTabVisible.getProfile(), ContentSettingsType.PROTECTED_KEYBOARD_GEOMETRY, url, url);
++                    tab.getProfile(), ContentSettingsType.PROTECTED_KEYBOARD_GEOMETRY, url, url);
 +            enabled = setting == ContentSetting.ALLOW;
 +        }
 +        observer.setProtectedKeyboardGeometryEnabledForCurrentDocument(enabled);
@@ -432,7 +532,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
 +            @Override
 +            public int getKeyboardInset() {
 +                return mApplicationBottomInsetSupplier != null
-+                        ? mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset : 0;
++                        ? protectFullscreenKeyboardInset(
++                                mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset,
++                                CompositorViewHolder.this.isProtectedKeyboardGeometryEnabled())
++                        : 0;
 +            }
 +            @Override
 +            public boolean isKeyboardShowing() { return mIsKeyboardShowing; }
@@ -443,6 +546,40 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
 +                        && webContents.isFocusedElementEditable();
 +            }
 +            @Override
++            public boolean isContentScrolling() { return mContentViewScrolling; }
++            @Override
++            public boolean requestFocusedEditableBounds(int requestId) {
++                WebContents webContents = getWebContents();
++                ContentView contentView = getContentView();
++                // The keyboard may belong to browser UI, such as the address bar.
++                if (webContents == null || webContents.isDestroyed() || contentView == null
++                        || !contentView.hasFocus()) {
++                    return false;
++                }
++                webContents.requestFocusedEditableBounds((editableId, editable, caret) -> {
++                    // The tab or its view can change before the reply arrives.
++                    if (webContents != getWebContents()
++                            || contentView.getParent() != mProtectedViewportContent) {
++                        return;
++                    }
++                    ProtectedViewportScrollView viewport = assumeNonNull(mProtectedViewport);
++                    viewport.offsetDescendantRectToMyCoords(contentView, editable);
++                    viewport.offsetDescendantRectToMyCoords(contentView, caret);
++                    viewport.onFocusedEditableBounds(requestId, editableId, editable, caret);
++                });
++                return true;
++            }
++            @Override
++            public void waitForFocusedEditableMove() {
++                WebContents webContents = getWebContents();
++                if (webContents == null || webContents.isDestroyed()) return;
++                webContents.waitForFocusedEditableMove(() -> {
++                    if (webContents == getWebContents() && mProtectedViewport != null) {
++                        mProtectedViewport.onFocusedEditableMoved();
++                    }
++                });
++            }
++            @Override
 +            public int getViewportWidth() { return getViewportSize().x; }
 +            @Override
 +            public boolean controlsResizeView() { return mControlsResizeView; }
@@ -451,6 +588,51 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
 +                new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 +        mProtectedViewportContent = mProtectedViewport.getContentContainer();
 +    }
++
++    /**
++     * Returns the WebContents height inset that undoes what the keyboard takes from this view's
++     * height, for a document with the keyboard geometry protection on.
++     *
++     * <p>The supplied inset outsets by the keyboard height, which leaves out the bottom system
++     * bar. That is right while this view ends above that bar. In fullscreen it reaches the bottom
++     * of the screen and Android shows the bar together with the keyboard, so the keyboard takes
++     * the whole IME inset. The outset is then the IME inset, and the WebContents keeps the height
++     * it had before the keyboard.
++     *
++     * <p>Android can also bring the bar back as a size change of its own just before the
++     * keyboard's. While the page's editable has the input focus, the bar is outset as well. A bar
++     * that comes back with no editable focused, as after a swipe, is left to upstream.
++     */
++    private int protectFullscreenKeyboardInset(
++            int webContentsHeightInset, boolean protectedDocument) {
++        if (!mShowingFullscreen || !protectedDocument) return webContentsHeightInset;
++        if (webContentsHeightInset >= 0 && !isPageEditableFocused()) {
++            return webContentsHeightInset;
++        }
++        View rootView = getRootView();
++        if (rootView.getRootWindowInsets() == null) return webContentsHeightInset;
++        WindowInsetsCompat insets =
++                WindowInsetsCompat.toWindowInsetsCompat(rootView.getRootWindowInsets(), rootView);
++        int bottomInset =
++                Math.max(
++                        insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
++                        insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom);
++        int keyboardHeight =
++                KeyboardVisibilityDelegate.getInstance().calculateTotalKeyboardHeight(rootView);
++        return webContentsHeightInset - Math.max(0, bottomInset - keyboardHeight);
++    }
++
++    /** Whether an editable of the current page has the input focus, so a keyboard may show. */
++    private boolean isPageEditableFocused() {
++        WebContents webContents = getWebContents();
++        ContentView contentView = getContentView();
++        return webContents != null
++                && !webContents.isDestroyed()
++                && contentView != null
++                && contentView.hasFocus()
++                && webContents.isFocusedElementEditable();
++    }
++
      /**
       * @return The {@link LayoutManagerImpl} associated with this view.
       */
@@ -480,20 +662,59 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      public LayoutManagerImpl getLayoutManager() {
          return mLayoutManager;
      }
-@@ -1232,6 +1366,12 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1224,6 +1483,15 @@ public class CompositorViewHolder extends FrameLayout
+         ContentView view = tab.getContentView();
+         if (webContents == null || view == null) return;
+ 
++        // The keyboard mode in force is the current document's. Where it lets the keyboard
++        // shorten the WebContents, a protected document in another tab keeps the size it has.
++        boolean protectedDocument = isProtectedKeyboardGeometryEnabled(tab, webContents);
++        if (protectedDocument
++                && !virtualKeyboardModeOutsetsWebContentsHeight()
++                && KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this)) {
++            return;
++        }
++
+         Point viewportSize = getViewportSize();
+         int width = viewportSize.x;
+         int height = viewportSize.y;
+@@ -1273,6 +1541,17 @@ public class CompositorViewHolder extends FrameLayout
          // In OVERLAYS_CONTENT/RESIZES_VISUAL, webContentsHeightInset can be negative to
          // outset the WebContents and counter the Android View resize caused by the keyboard.
          int webContentsHeightInset = getEffectiveWebContentsHeightInset();
 +        if (mProtectedViewport != null) {
-+            controlsInsets = mProtectedViewport.protectControlsInsets(
-+                    controlsInsets, width, webContentsHeightInset, mControlsResizeView,
-+                    mVirtualKeyboardMode);
++            webContentsHeightInset =
++                    protectFullscreenKeyboardInset(webContentsHeightInset, protectedDocument);
++            // Fullscreen keeps the browser controls hidden, keyboard or not: none to protect.
++            if (!mShowingFullscreen) {
++                controlsInsets = mProtectedViewport.protectControlsInsets(
++                        controlsInsets, width, webContentsHeightInset, mControlsResizeView,
++                        mVirtualKeyboardMode);
++            }
 +        }
 +
          int verticalViewportInsets = controlsInsets + webContentsHeightInset;
  
          int webContentsWidth = width - horizontalViewportInsets;
-@@ -1300,6 +1440,30 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1291,10 +1570,13 @@ public class CompositorViewHolder extends FrameLayout
+             boolean keyboardVisible =
+                     KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this);
+ 
+-            if (!keyboardCompensationActive
+-                    && !keyboardInsetTransitionInProgress
+-                    && !keyboardVisible) {
+-                // Only refresh the baseline once keyboard state has fully settled.
++            if (!keyboardInsetTransitionInProgress
++                    && ((!keyboardCompensationActive && !keyboardVisible)
++                            || (mRebaseStableOutsetModeWebContentsHeight
++                                    && protectedDocument
++                                    && tab == getCurrentTab()))) {
++                // Only refresh the baseline once keyboard state has fully settled, or once the
++                // layout has settled after fullscreen changed (onFullscreenViewportSettled()).
+                 mLastStableOutsetModeWebContentsHeight = webContentsHeight;
+             } else if (mLastStableOutsetModeWebContentsHeight != null) {
+                 // Clamp both directions while keyboard state is in flight.
+@@ -1341,6 +1623,30 @@ public class CompositorViewHolder extends FrameLayout
              }
          }
  
@@ -517,24 +738,56 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
 +                                        + mBrowserControlsManager.getBottomControlsMinHeight()
 +                                : 0,
 +                        controlsInsets, webContentsHeightInset, verticalViewportInsets,
-+                        width - horizontalViewportInsets, height - verticalViewportInsets);
++                        webContentsWidth, webContentsHeight);
 +            }
 +        }
 +
          if (isAttachedToWindow(view)) {
              webContents.setSize(webContentsWidth, webContentsHeight);
  
-@@ -1335,6 +1499,9 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1353,7 +1659,7 @@ public class CompositorViewHolder extends FrameLayout
+                                 ? webContentsWidth
+                                 : width;
+                 notifyVirtualKeyboardOverlayGeometryChangeEvent(
+-                        geometryChangeWidth, webContentsHeight, webContents);
++                        geometryChangeWidth, webContentsHeight, webContents, protectedDocument);
+             }
+         } else {
+             // Need to call layout() for the following View if it is not attached to the view
+@@ -1388,9 +1694,13 @@ public class CompositorViewHolder extends FrameLayout
+      * @param viewportWidth Width of the viewport in px.
+      * @param viewportHeight Height of the viewport in px.
+      * @param webContents Active WebContent for which this event needs to be fired.
++     * @param protectedDocument Whether the keyboard geometry protection is on for its document.
+      */
+     private void notifyVirtualKeyboardOverlayGeometryChangeEvent(
+-            int viewportWidth, int viewportHeight, WebContents webContents) {
++            int viewportWidth,
++            int viewportHeight,
++            WebContents webContents,
++            boolean protectedDocument) {
+         assert mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT;
  
-     @VirtualKeyboardMode.EnumType
-     private int defaultVirtualKeyboardMode() {
-+        if (isProtectedKeyboardGeometryEnabled()) {
-+            return VirtualKeyboardMode.OVERLAYS_CONTENT;
-+        }
-         if (mPrefService.getBoolean(Pref.VIRTUAL_KEYBOARD_RESIZES_LAYOUT_BY_DEFAULT)) {
-             return VirtualKeyboardMode.RESIZES_CONTENT;
+         int keyboardHeight =
+@@ -1413,6 +1723,17 @@ public class CompositorViewHolder extends FrameLayout
          }
-@@ -1486,6 +1653,9 @@ public class CompositorViewHolder extends FrameLayout
+ 
+         boolean keyboardVisible = keyboardHeight > 0;
++        if (protectedDocument) {
++            // A protected document learns only that the keyboard was shown or hidden, from an
++            // empty rectangle: never a size, never a change of size, never in another tab.
++            if (webContents != getWebContents()
++                    || keyboardVisible == mHasKeyboardGeometryChangeFired) {
++                return;
++            }
++            mHasKeyboardGeometryChangeFired = keyboardVisible;
++            notifyVirtualKeyboardOverlayRect(webContents, 0, 0, 0, 0);
++            return;
++        }
+         if (!keyboardVisible && !mHasKeyboardGeometryChangeFired) {
+             return;
+         }
+@@ -1527,6 +1848,9 @@ public class CompositorViewHolder extends FrameLayout
              boolean bottomControlsMinHeightChanged,
              boolean requestNewFrame,
              boolean isVisibilityForced) {
@@ -544,7 +797,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          if (!isVisibilityForced && getResourceManager() != null) {
              getResourceManager()
                      .assertResourceExists(AndroidResourceType.DYNAMIC, R.id.control_container);
-@@ -1502,6 +1672,10 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1543,6 +1867,10 @@ public class CompositorViewHolder extends FrameLayout
          }
  
          updateContentViewChildrenDimension();
@@ -555,45 +808,42 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
      }
  
      @Override
-@@ -1510,7 +1684,13 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1551,7 +1879,10 @@ public class CompositorViewHolder extends FrameLayout
          if (mTabVisible == null) return;
          onBrowserControlsHeightChanged();
          updateWebContentsSize(getCurrentTab());
-+        if (mProtectedViewport != null) {
-+            WebContents webContents = getWebContents();
-+            if (webContents != null) webContents.updateFocusedElementBounds();
-+        }
++        if (mProtectedViewport != null) mProtectedViewport.requestPanTarget();
          onViewportChanged();
 +        if (mProtectedViewport != null)
 +            mProtectedViewport.onBottomControlsHeightChanged();
      }
  
      @Override
-@@ -1518,6 +1698,10 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1559,6 +1890,7 @@ public class CompositorViewHolder extends FrameLayout
          if (mTabVisible == null) return;
          onBrowserControlsHeightChanged();
          updateWebContentsSize(getCurrentTab());
-+        if (mProtectedViewport != null) {
-+            WebContents webContents = getWebContents();
-+            if (webContents != null) webContents.updateFocusedElementBounds();
-+        }
++        if (mProtectedViewport != null) mProtectedViewport.requestPanTarget();
          onViewportChanged();
      }
  
-@@ -1923,8 +2107,12 @@ public class CompositorViewHolder extends FrameLayout
+@@ -1964,8 +2296,15 @@ public class CompositorViewHolder extends FrameLayout
  
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 +        boolean wasKeyboardShowing = mIsKeyboardShowing;
          super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-         mIsKeyboardShowing = KeyboardVisibilityDelegate.getInstance().isKeyboardShowing(this);
+         mIsKeyboardShowing = KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this);
 +        if (mProtectedViewport != null && wasKeyboardShowing && !mIsKeyboardShowing) {
 +            mProtectedViewport.resetViewportPan();
++        }
++        if (mProtectedViewport != null && !wasKeyboardShowing && mIsKeyboardShowing) {
++            mProtectedViewport.requestPanTarget();
 +        }
      }
  
      @Override
-@@ -1970,6 +2158,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2011,6 +2350,8 @@ public class CompositorViewHolder extends FrameLayout
       */
      public void setBrowserControlsManager(BrowserControlsManager manager) {
          mBrowserControlsManager = manager;
@@ -602,7 +852,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          mBrowserControlsManager.addObserver(this);
          onViewportChanged();
      }
-@@ -2100,7 +2290,8 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2145,7 +2486,8 @@ public class CompositorViewHolder extends FrameLayout
          if (mView == null) return;
          WebContents webContents = getWebContents();
          if (show) {
@@ -612,7 +862,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  return;
              }
              // During tab creation, we temporarily add the new tab's view to a FrameLayout to
-@@ -2116,13 +2307,13 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2161,13 +2503,13 @@ public class CompositorViewHolder extends FrameLayout
  
              // CompositorView always has index of 0.
              // TODO(crbug.com/40770763): Look into enforcing the z-order of the views.
@@ -628,7 +878,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
                  updateFocusability(mCanBeFocusable, /* blockDescendants= */ false);
                  // Reclaim focus from the outgoing overlay view before removing it from the
                  // hierarchy. Otherwise, detaching a focused child view triggers ViewRootImpl
-@@ -2132,7 +2323,7 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2177,7 +2519,7 @@ public class CompositorViewHolder extends FrameLayout
                  if (webContents != null && !webContents.isDestroyed()) {
                      assumeNonNull(getContentView()).setVisibility(View.INVISIBLE);
                  }
@@ -637,7 +887,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
              }
          }
      }
-@@ -2150,6 +2341,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2195,6 +2537,11 @@ public class CompositorViewHolder extends FrameLayout
  
      @VisibleForTesting
      void onWillShowBrowserControls(boolean viewTransitionOptIn) {
@@ -649,7 +899,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
          // TODO(bokan): Flag guarding potential new behavior
          // https://crbug.com/332331777.
          if (!viewTransitionOptIn && !ChromeFeatureList.sBrowserControlsEarlyResize.isEnabled()) {
-@@ -2206,6 +2402,11 @@ public class CompositorViewHolder extends FrameLayout
+@@ -2251,6 +2598,11 @@ public class CompositorViewHolder extends FrameLayout
  
          mTabVisible = tab;
          mView = newView;
@@ -661,11 +911,24 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/Comp
  
          updateContentOverlayVisibility(mContentOverlayVisiblity);
  
+@@ -2284,7 +2636,11 @@ public class CompositorViewHolder extends FrameLayout
+         // set to the default in that case.
+         assert mVirtualKeyboardMode != VirtualKeyboardMode.UNSET;
+ 
+-        if (newMode == VirtualKeyboardMode.UNSET) {
++        // While the protection is on for the document, the mode is not the page's to choose:
++        // any other mode lets the keyboard resize the WebContents or the visual viewport.
++        if (isProtectedKeyboardGeometryEnabled()) {
++            newMode = VirtualKeyboardMode.OVERLAYS_CONTENT;
++        } else if (newMode == VirtualKeyboardMode.UNSET) {
+             newMode = defaultVirtualKeyboardMode();
+         }
+ 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/ProtectedViewportScrollView.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/ProtectedViewportScrollView.java
 new file mode 100644
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/ProtectedViewportScrollView.java
-@@ -0,0 +1,1446 @@
+@@ -0,0 +1,1701 @@
 +/*
 +    This file is part of Cromite.
 +
@@ -712,9 +975,10 @@ new file mode 100644
 +/**
 + * A scrollable physical viewport around Chromium's rendered content.
 + *
-+ * <p>The scroll position is outside Blink's logical viewport. A focused editable can request that
-+ * its physical rectangle be made visible after Android resizes the application for the keyboard,
-+ * while the user can subsequently adjust that pan with normal touch scrolling.
++ * <p>The scroll position is outside Blink's logical viewport. After Android resizes the
++ * application for the keyboard, this view asks Chromium where the focused editable is and pans
++ * its physical rectangle into view, while the user can subsequently adjust that pan with normal
++ * touch scrolling.
 + *
 + * <p>Terminology used by this class:
 + *
@@ -729,13 +993,18 @@ new file mode 100644
 + *   <li><b>Protected keyboard resize</b> is the logical interval during which keyboard-related
 + *       native changes must not alter the content or controls geometry exposed to Blink. It can
 + *       begin before the native viewport actually changes size.
-+ *   <li><b>Clearance</b> is the neutral vertical space below the focused editable rectangle. It is
-+ *       preserved above the IME, after subtracting browser controls that physically disappeared;
-+ *       it is not the keyboard inset.
++ *   <li><b>Clearance</b> is the neutral vertical space between the focused editable rectangle and
++ *       the bottom of the page's own viewport. It is preserved above the IME, after subtracting
++ *       browser controls that physically disappeared; it is not the keyboard inset.
 + *   <li><b>Physical pan</b> is this native ScrollView's offset. It moves rendered content without
-+ *       changing Blink's logical page scroll or viewport geometry.
++ *       changing Blink's logical page scroll or viewport geometry. It is never more than the
++ *       keyboard takes from this view: beyond that the view would show what lies below the page's
++ *       own viewport, where the page draws nothing.
++ *   <li><b>Keyboard session</b> is the interval during which the delegate reports the keyboard
++ *       showing while the protection is on. The pan target is requested, and replies are taken,
++ *       only inside it. It follows the focus from field to field and the caret from line to line.
 + *   <li><b>Unlocked physical pan</b> is the portion of the physical scroll range currently made
-+ *       available by the focus request or by unused cc scrolling.
++ *       available by the pan to the focused editable or by unused cc scrolling.
 + *   <li><b>Handoff</b> is the transfer of unconsumed vertical motion at the boundary between this
 + *       physical ScrollView and cc's scroll tree. Residual touch motion can move to cc, while cc
 + *       overscroll can unlock and consume remaining physical pan.
@@ -777,6 +1046,22 @@ new file mode 100644
 +        boolean isKeyboardShowing();
 +
 +        boolean isFocusedElementEditable();
++
++        /** Whether a scroll or fling of the web content is in progress. */
++        boolean isContentScrolling();
++
++        /**
++         * Asks Chromium for the focused editable. The reply goes to {@link
++         * #onFocusedEditableBounds} with the same {@code requestId}. Returns false, without
++         * asking, when web content does not have input focus.
++         */
++        boolean requestFocusedEditableBounds(int requestId);
++
++        /**
++         * Asks Chromium to call {@link #onFocusedEditableMoved} once, when the last reply no
++         * longer describes the focused editable. Called from inside that reply.
++         */
++        void waitForFocusedEditableMove();
 +
 +        int getViewportWidth();
 +
@@ -830,9 +1115,6 @@ new file mode 100644
 +        boolean mLastUnforcedResizeView;
 +        int mLastUnforcedTopOffset;
 +
-+        // Baseline used to compensate top controls shown for the focused editable.
-+        int mEditableTopOffsetBaseline;
-+
 +        // Independent lifecycle latches; both may be true at the same time.
 +        boolean mEarlyShowCaptured;
 +        boolean mEditableTopControlsActive;
@@ -843,7 +1125,6 @@ new file mode 100644
 +        void reset() {
 +            mLastUnforcedResizeView = false;
 +            mLastUnforcedTopOffset = 0;
-+            mEditableTopOffsetBaseline = 0;
 +            mEarlyShowCaptured = false;
 +            mEditableTopControlsActive = false;
 +            mSnapshot = null;
@@ -851,7 +1132,40 @@ new file mode 100644
 +    }
 +
 +    private static final class ViewportPanState {
-+        // First focused editable rectangle retained for the keyboard interaction.
++        // Identity of the editable the latest accepted reply named; 0 before. When the focus
++        // moves, the next reply replaces it.
++        long mTargetEditableId;
++
++        // That editable's bounds and caret bounds from that reply, in this view's content
++        // coordinates. Either may be empty.
++        final Rect mEditableRect = new Rect();
++        final Rect mCaretRect = new Rect();
++
++        // The request those bounds answered. They are used only while it is the latest request.
++        int mTargetRequestId;
++
++        // The latest request has not been answered yet.
++        boolean mReplyPending;
++
++        // The reply to the latest request pans its target into view if it is not there. False
++        // when the request only follows the user's own scroll.
++        boolean mPlaceOnReply;
++
++        // The user's own scroll moved the target. Its new place is requested when the scroll has
++        // ended, without panning to it.
++        boolean mMovedByUserScroll;
++
++        // The keyboard or the bottom controls changed size while the pan could not move. It is
++        // applied again from the target on hand, without a request: the target did not move, and
++        // no request may depend on the keyboard. Nor may input routing: this flag only decides
++        // when scrollTo() is called.
++        boolean mReapplyOwed;
++
++        // A reply's pan was due while the user was touching or the content was scrolling. The
++        // target is requested again when that ends.
++        boolean mRefreshWhenIdle;
++
++        // Pan target picked from the editable and caret bounds.
 +        final Rect mRequestedRect = new Rect();
 +
 +        // Neutral space below the rectangle, preserved when positioning it above the IME.
@@ -868,6 +1182,15 @@ new file mode 100644
 +        }
 +
 +        void reset() {
++            mTargetEditableId = 0;
++            mEditableRect.setEmpty();
++            mCaretRect.setEmpty();
++            mTargetRequestId = 0;
++            mReplyPending = false;
++            mPlaceOnReply = false;
++            mMovedByUserScroll = false;
++            mReapplyOwed = false;
++            mRefreshWhenIdle = false;
 +            mRequestedRect.setEmpty();
 +            mRequestedBottomClearance = 0;
 +            mHiddenBottomControlsHeight = 0;
@@ -878,6 +1201,9 @@ new file mode 100644
 +    private static final class CompositorHandoffState {
 +        // Synthetic compositor scroll sequence opened for the current touch stream.
 +        boolean mScrollInProgress;
++
++        // That sequence ended in a fling whose end Chromium has not reported yet.
++        boolean mFlingHandedOff;
 +
 +        // Whether the current Android gesture has forwarded real motion.
 +        boolean mCurrentGestureForwardedDelta;
@@ -908,6 +1234,9 @@ new file mode 100644
 +    // Pointer whose terminal Y velocity can be handed to the compositor.
 +    private int mGesturePointerId = INVALID_POINTER_ID;
 +
++    // This view's own fling was started at the end of the last touch sequence.
++    private boolean mOwnFlingStarted;
++
 +    // ACTION_DOWN coordinates used to choose and latch the gesture axis.
 +    private float mGestureStartX;
 +    private float mGestureStartY;
@@ -924,8 +1253,9 @@ new file mode 100644
 +    // Focus request and physical pan geometry for the current keyboard interaction.
 +    private final ViewportPanState mPanState = new ViewportPanState();
 +
-+    // Top-controls correction applied when capturing a focused editable rectangle.
-+    private int mShownTopControlsHeight;
++    // Id of the latest pan target request. Never reset, and advanced when a keyboard session ends,
++    // so a reply to an older request or from a closed session never matches.
++    private int mPanTargetRequestId;
 +
 +    // Largest neutral content size observed for the current width; -1 invalidates the cache.
 +    private int mNeutralContentWidth = -1;
@@ -1016,6 +1346,10 @@ new file mode 100644
 +                public void onEnd(WindowInsetsAnimationCompat animation) {
 +                    if (!isImeAnimation(animation)) return;
 +                    mImeAnimationRunning = false;
++                    // The animation held the neutral height. Measure it again if it is stale.
++                    if (mContent.getHeight() > getHeight() && getKeyboardInset() >= 0) {
++                        requestLayout();
++                    }
 +                    if (DEBUG_DIAGNOSTICS) {
 +                        Log.i(TAG, "--imeAnimation end");
 +                    }
@@ -1078,7 +1412,6 @@ new file mode 100644
 +        mImeAnimationRunning = false;
 +        mImeClosing = false;
 +        mControlsState.reset();
-+        mShownTopControlsHeight = 0;
 +        resetViewportPan();
 +    }
 +
@@ -1276,8 +1609,7 @@ new file mode 100644
 +     * <p>Protection treats that phase as relevant only while an editable is focused. Normal
 +     * scroll-driven controls changes continue updating the unforced baseline. When protection
 +     * starts, reuse the synchronous early snapshot if present; otherwise capture the last unforced
-+     * state before layout. This keeps browser-controls motion out of Blink's keyboard geometry
-+     * and compensates focused-element coordinates by the amount of top controls actually shown.
++     * state before layout. This keeps browser-controls motion out of Blink's keyboard geometry.
 +     *
 +     * @param isVisibilityForced whether Chromium has constrained controls visibility
 +     */
@@ -1290,8 +1622,6 @@ new file mode 100644
 +        if (shouldProtect
 +                && !isProtectedKeyboardResizeWithoutEditableTopControls(getKeyboardInset())) {
 +            if (!mControlsState.mEarlyShowCaptured) {
-+                mControlsState.mEditableTopOffsetBaseline =
-+                        mControlsState.mLastUnforcedTopOffset;
 +                captureBrowserControlsSnapshot(
 +                        getViewportWidth(),
 +                        mControlsState.mLastUnforcedResizeView,
@@ -1299,7 +1629,6 @@ new file mode 100644
 +            }
 +        }
 +        mControlsState.mEditableTopControlsActive = shouldProtect;
-+        updateShownTopControlsHeight();
 +        if (DEBUG_DIAGNOSTICS) {
 +            Log.i(
 +                    TAG,
@@ -1309,20 +1638,6 @@ new file mode 100644
 +                    focusedEditable,
 +                    mControlsState.mEarlyShowCaptured);
 +        }
-+    }
-+
-+    private void updateShownTopControlsHeight() {
-+        if (mBrowserControlsStateProvider == null) return;
-+        int currentTopVisibleContentOffset =
-+                Math.round(mBrowserControlsStateProvider.getTopVisibleContentOffset());
-+        int shownTopControlsHeight =
-+                mControlsState.mEditableTopControlsActive
-+                        ? Math.max(
-+                                0,
-+                                currentTopVisibleContentOffset
-+                                        - mControlsState.mEditableTopOffsetBaseline)
-+                        : 0;
-+        setShownTopControlsHeight(shownTopControlsHeight);
 +    }
 +
 +    /**
@@ -1339,7 +1654,6 @@ new file mode 100644
 +                    Math.round(mBrowserControlsStateProvider.getTopVisibleContentOffset());
 +        }
 +        updateEditableTopControlsState(isVisibilityForced);
-+        updateShownTopControlsHeight();
 +        if (DEBUG_DIAGNOSTICS) {
 +            logBrowserControlsState("before-layout", topOffset, isVisibilityForced);
 +        }
@@ -1351,6 +1665,9 @@ new file mode 100644
 +    public void onControlsOffsetChangedAfterLayout(
 +            int topOffset, int bottomOffset, boolean isVisibilityForced) {
 +        if (!mEnabled) return;
++        // Moving controls can move the pan target. The new request makes the target on hand
++        // unusable until its own reply arrives, so nothing from before this change is applied.
++        requestPanTarget();
 +        updateHiddenBottomControlsHeight(bottomOffset);
 +        if (DEBUG_DIAGNOSTICS) {
 +            logBrowserControlsState("after-update", topOffset, isVisibilityForced);
@@ -1493,10 +1810,6 @@ new file mode 100644
 +            return;
 +        }
 +        mImeClosing = false;
-+        mControlsState.mEditableTopOffsetBaseline =
-+                mBrowserControlsStateProvider != null
-+                        ? Math.round(mBrowserControlsStateProvider.getTopVisibleContentOffset())
-+                        : 0;
 +        captureBrowserControlsSnapshot(
 +                getViewportWidth(),
 +                /* controlsResizeView= */ true,
@@ -1527,27 +1840,26 @@ new file mode 100644
 +        if (!mEnabled) {
 +            mNeutralContentWidth = viewportWidth;
 +            mNeutralContentHeight = viewportHeight;
-+            FrameLayout.LayoutParams contentLayoutParams =
-+                    (FrameLayout.LayoutParams) mContent.getLayoutParams();
-+            contentLayoutParams.height = viewportHeight;
++            setContentHeight(viewportHeight);
 +            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 +            return;
 +        }
 +
-+        // Keep Chromium at the largest (neutral) viewport height observed for this width. The IME
-+        // may shrink this ScrollView, but it must only expose more physical scroll range; it must
-+        // not resize mContent. A width change denotes a new configuration (for example rotation)
-+        // and establishes a new neutral height.
-+        if (viewportWidth != mNeutralContentWidth) {
++        // Keep Chromium at the largest (neutral) viewport height observed for this width while a
++        // keyboard may be shortening this view. The IME may shrink this ScrollView, but it must
++        // only expose more physical scroll range; it must not resize mContent. A width change
++        // denotes a new configuration (for example rotation) and establishes a new neutral
++        // height. So does every measure with no keyboard involved: a taller state that has ended,
++        // such as the address bar's keyboard or fullscreen, must not stay behind as scroll range.
++        boolean keyboardMayShortenView = mImeAnimationRunning || getKeyboardInset() < 0;
++        if (viewportWidth != mNeutralContentWidth || !keyboardMayShortenView) {
 +            mNeutralContentWidth = viewportWidth;
 +            mNeutralContentHeight = viewportHeight;
 +        } else {
 +            mNeutralContentHeight = Math.max(mNeutralContentHeight, viewportHeight);
 +        }
 +
-+        FrameLayout.LayoutParams contentLayoutParams =
-+                (FrameLayout.LayoutParams) mContent.getLayoutParams();
-+        contentLayoutParams.height = mNeutralContentHeight;
++        setContentHeight(mNeutralContentHeight);
 +
 +        // Once the focus request has been cleared, no synthetic scroll range may survive the IME
 +        // transition. Enforce this during measurement as well as in resetViewportPan().
@@ -1557,6 +1869,22 @@ new file mode 100644
 +        }
 +
 +        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++    }
++
++    /**
++     * Sets the height of {@link #mContent} for the measure that follows.
++     *
++     * <p>Writing the layout params requests no layout. Without the two calls below, {@link
++     * #mScrollContent} skips its measure when its own spec is unchanged, or reuses a measure it
++     * cached for that spec at an older height, and keeps a height other than {@link #mContent}'s.
++     */
++    private void setContentHeight(int height) {
++        FrameLayout.LayoutParams contentLayoutParams =
++                (FrameLayout.LayoutParams) mContent.getLayoutParams();
++        if (contentLayoutParams.height == height) return;
++        contentLayoutParams.height = height;
++        mScrollContent.forceLayout();
++        mContent.forceLayout();
 +    }
 +
 +    void logBrowserControlsState(
@@ -1594,10 +1922,10 @@ new file mode 100644
 +        if (!mEnabled) return false;
 +        mCompositorHandoff.mPullStartY = getScrollY();
 +        boolean canConsume =
-+                mPanState.hasRequest() && getScrollY() < getMaximumScrollY();
++                mPanState.hasRequest() && getScrollY() < getMaximumPanY();
 +        if (DEBUG_DIAGNOSTICS) {
 +            Log.i(TAG, "--startCompositorOverscrollHandoff canConsume=%b startY=%d max=%d",
-+                    canConsume, mCompositorHandoff.mPullStartY, getMaximumScrollY());
++                    canConsume, mCompositorHandoff.mPullStartY, getMaximumPanY());
 +        }
 +        return canConsume;
 +    }
@@ -1607,7 +1935,7 @@ new file mode 100644
 +        int oldScrollY = getScrollY();
 +        int targetScrollY = Math.max(0, Math.min(
 +                mCompositorHandoff.mPullStartY + Math.round(accumulatedDeltaY),
-+                getMaximumScrollY()));
++                getMaximumPanY()));
 +        if (targetScrollY != oldScrollY) {
 +            mPanState.mUnlockedPhysicalPanY =
 +                    Math.max(mPanState.mUnlockedPhysicalPanY, targetScrollY);
@@ -1618,13 +1946,19 @@ new file mode 100644
 +                    "--pullCompositorOverscroll accumulatedDeltaY=%.2f start=%d old=%d"
 +                            + " target=%d actual=%d max=%d",
 +                    accumulatedDeltaY, mCompositorHandoff.mPullStartY, oldScrollY,
-+                    targetScrollY, getScrollY(), getMaximumScrollY());
++                    targetScrollY, getScrollY(), getMaximumPanY());
 +        }
 +    }
 +
-+    /** Clears the retained focus request and returns the physical viewport to its neutral origin. */
++    /**
++     * Ends the keyboard session: clears the pan target and returns the physical viewport to its
++     * neutral origin.
++     */
 +    public void resetViewportPan() {
 +        mPanState.reset();
++        // No request carries this id, so a reply that is still on its way is ignored.
++        mPanTargetRequestId++;
++        mCompositorHandoff.mFlingHandedOff = false;
 +        if (DEBUG_DIAGNOSTICS) {
 +            Log.i(TAG, "--resetViewportPan");
 +        }
@@ -1647,16 +1981,6 @@ new file mode 100644
 +        }
 +        if (mPanState.hasRequest()) {
 +            applyRequestedPan();
-+        }
-+    }
-+
-+    /** Updates the top-controls offset that Chromium has added to focused-element rectangles. */
-+    private void setShownTopControlsHeight(int shownTopControlsHeight) {
-+        int clampedHeight = Math.max(0, shownTopControlsHeight);
-+        if (mShownTopControlsHeight == clampedHeight) return;
-+        mShownTopControlsHeight = clampedHeight;
-+        if (DEBUG_DIAGNOSTICS) {
-+            Log.i(TAG, "--shownTopControls height=%d", mShownTopControlsHeight);
 +        }
 +    }
 +
@@ -1813,6 +2137,7 @@ new file mode 100644
 +                        event.getY(),
 +                        handoffVelocityY);
 +                mCompositorHandoff.mScrollInProgress = false;
++                mCompositorHandoff.mFlingHandedOff = handoffVelocityY != 0;
 +            }
 +            endTrackingGesture();
 +        }
@@ -1913,10 +2238,11 @@ new file mode 100644
 +    }
 +
 +    /**
-+     * Converts the first focused-editable visibility request into a retained physical pan target.
++     * Leaves visibility requests from descendants unanswered while the protection is on.
 +     *
-+     * <p>Later requests are acknowledged without replacing the target while the same IME session is
-+     * active, so page-side focus changes cannot repeatedly reposition the protected viewport.
++     * <p>Chromium and the framework also request rectangles that are not the focused editable's,
++     * so a requested rectangle is never the pan target. The target comes only from {@link
++     * #onFocusedEditableBounds}.
 +     */
 +    @Override
 +    public boolean requestChildRectangleOnScreen(
@@ -1924,62 +2250,185 @@ new file mode 100644
 +        if (!mEnabled) {
 +            return super.requestChildRectangleOnScreen(child, rectangle, immediate);
 +        }
-+        if (mPanState.hasRequest()) {
-+            if (DEBUG_DIAGNOSTICS) {
-+                Log.i(
-+                        TAG,
-+                        "--ignoreChildRectangleRequest child=%s sourceRect=%s retainedRect=%s scrollY=%d",
-+                        child.getClass().getSimpleName(),
-+                        rectangle,
-+                        mPanState.mRequestedRect,
-+                        getScrollY());
-+            }
-+            return true;
++        return false;
++    }
++
++    /**
++     * Asks Chromium where the focused editable is now, to pan it into view if it is not there.
++     * Does nothing outside a keyboard session.
++     *
++     * <p>Called when the keyboard starts showing and whenever the target may have moved. Each
++     * request replaces the one before: only the reply to the latest request is used, and until it
++     * arrives the target on hand is not applied.
++     */
++    public void requestPanTarget() {
++        sendPanTargetRequest(/* place= */ true);
++    }
++
++    /**
++     * @param place whether the reply pans the target into view. False when the request only
++     *     follows the user's own scroll.
++     */
++    private void sendPanTargetRequest(boolean place) {
++        if (!mEnabled
++                || mProtectionDelegate == null
++                || !mProtectionDelegate.isKeyboardShowing()) {
++            return;
 +        }
-+        Rect target = new Rect(rectangle);
-+        offsetDescendantRectToMyCoords(child, target);
-+        target.offset(0, -mShownTopControlsHeight);
++        // Following a scroll does not cancel a pan that an unanswered request still owes.
++        mPanState.mPlaceOnReply |= place;
++        mPanState.mReplyPending =
++                mProtectionDelegate.requestFocusedEditableBounds(++mPanTargetRequestId);
++    }
 +
-+        // ImeAdapterImpl includes Chromium's content Y offset in the focused editable rectangle.
-+        // With a protected, full-height mContent this can place the requested rectangle below the
-+        // physical content boundary. Preserve its size while bringing it back inside that boundary.
-+        int bottomOverflow =
-+                mContent.getHeight() > 0
-+                        ? Math.max(0, target.bottom - mContent.getHeight())
-+                        : 0;
-+        if (bottomOverflow > 0) target.offset(0, -bottomOverflow);
-+
-+        // offsetDescendantRectToMyCoords() already returns coordinates in this ScrollView's
-+        // content space. Adding scrollY again would double-count the physical pan.
-+        mPanState.mRequestedRect.set(target);
-+        int neutralVisibleBottom =
-+                Math.max(0, mContent.getHeight() - getPaddingBottom());
-+        mPanState.mRequestedBottomClearance =
-+                Math.max(0, neutralVisibleBottom - mPanState.mRequestedRect.bottom);
-+
++    /**
++     * Takes the pan target from the reply to the latest request.
++     *
++     * <p>The identity, the bounds and the caret come from one renderer reply. The reply names the
++     * editable that has focus now, which replaces the one before: when the focus moves to another
++     * field while the keyboard stays up, the viewport follows it.
++     *
++     * @param requestId the id passed to the delegate with the request
++     * @param editableId identity of the focused editable, 0 when there is none
++     * @param editableBounds its bounds in this view's content coordinates; may be empty
++     * @param caretBounds its caret bounds in this view's content coordinates; may be empty
++     */
++    public void onFocusedEditableBounds(
++            int requestId, long editableId, Rect editableBounds, Rect caretBounds) {
++        boolean latest = requestId == mPanTargetRequestId;
++        boolean accepted =
++                latest && editableId != 0 && !(editableBounds.isEmpty() && caretBounds.isEmpty());
 +        if (DEBUG_DIAGNOSTICS) {
 +            Log.i(
 +                    TAG,
-+                    "--requestChildRectangleOnScreen child=%s sourceRect=%s targetRect=%s"
-+                            + " immediate=%b top=%d height=%d contentHeight=%d"
-+                            + " scrollContentHeight=%d shownTopControls=%d"
-+                            + " bottomClearance=%d scrollY=%d",
-+                    child.getClass().getSimpleName(),
-+                    rectangle,
-+                    mPanState.mRequestedRect,
-+                    immediate,
-+                    getTop(),
-+                    getHeight(),
-+                    mContent.getHeight(),
-+                    mScrollContent.getHeight(),
-+                    mShownTopControlsHeight,
-+                    mPanState.mRequestedBottomClearance,
-+                    getScrollY());
++                    "--focusedEditableBounds accepted=%b request=%d latest=%d place=%b"
++                            + " editable=%d previous=%d bounds=%s caret=%s",
++                    accepted,
++                    requestId,
++                    mPanTargetRequestId,
++                    mPanState.mPlaceOnReply,
++                    editableId,
++                    mPanState.mTargetEditableId,
++                    editableBounds,
++                    caretBounds);
 +        }
++        if (!latest) return;
++        mPanState.mReplyPending = false;
++        boolean place = mPanState.mPlaceOnReply;
++        mPanState.mPlaceOnReply = false;
++        // From here on the renderer reports when what this reply describes has moved.
++        if (mProtectionDelegate != null) mProtectionDelegate.waitForFocusedEditableMove();
++        if (!accepted) return;
++        mPanState.mTargetEditableId = editableId;
++        mPanState.mTargetRequestId = requestId;
++        mPanState.mEditableRect.set(editableBounds);
++        mPanState.mCaretRect.set(caretBounds);
++        updateRequestedRect();
++        if (place && isUserScrolling()) {
++            // Nothing moves now. The target can move meanwhile, so it is requested again later.
++            mPanState.mRefreshWhenIdle = true;
++        } else if (place || mPanState.mReapplyOwed) {
++            applyRequestedPan();
++        }
++    }
 +
-+        // The focus request can arrive before the keyboard animation has updated this view.
-+        post(() -> applyRequestedPan());
-+        return true;
++    /**
++     * Chromium reports that the last reply no longer describes the focused editable: the focus
++     * moved to another field, typing moved the caret to another line, the page moved, or the
++     * frame that gave the reply went away. The report says only that this happened; where the
++     * target is now comes from the request made here.
++     */
++    public void onFocusedEditableMoved() {
++        if (DEBUG_DIAGNOSTICS) {
++            Log.i(
++                    TAG,
++                    "--focusedEditableMoved userScrolling=%b replyPending=%b place=%b",
++                    isUserScrolling(),
++                    mPanState.mReplyPending,
++                    mPanState.mPlaceOnReply);
++        }
++        // A move during the user's own scroll is that scroll's. Its new place is taken when the
++        // scroll has ended, without panning to it.
++        if (isUserScrolling()) {
++            mPanState.mMovedByUserScroll = true;
++            return;
++        }
++        // So is a move reported before the request that follows a scroll is answered.
++        if (mPanState.mReplyPending && !mPanState.mPlaceOnReply) return;
++        requestPanTarget();
++    }
++
++    /** Called when a scroll or fling of the web content has ended. */
++    public void onContentScrollEnded() {
++        mCompositorHandoff.mFlingHandedOff = false;
++        // The scroll moved the target even if the renderer's report of that has not arrived.
++        mPanState.mMovedByUserScroll = true;
++        refreshPanTargetWhenIdle();
++    }
++
++    /**
++     * Once the user is neither touching nor scrolling: requests the target again for a reply's
++     * pan that was put off, or only its new place after the user's own scroll. If neither is due,
++     * applies a pan that only a size change of the keyboard or the bottom controls left owing.
++     */
++    private void refreshPanTargetWhenIdle() {
++        if (isUserScrolling()) return;
++        boolean place = mPanState.mRefreshWhenIdle;
++        if (place || mPanState.mMovedByUserScroll) {
++            mPanState.mRefreshWhenIdle = false;
++            mPanState.mMovedByUserScroll = false;
++            sendPanTargetRequest(place);
++        } else if (mPanState.mReapplyOwed && !mOwnFlingStarted) {
++            // Not into this view's own fling, whose frames would override the pan. It then
++            // stays owed until the next reply or the end of the next touch.
++            applyRequestedPan();
++        }
++    }
++
++    /** Whether a touch sequence, or a content scroll or fling that outlives it, is in progress. */
++    private boolean isUserScrolling() {
++        return mGestureVelocityTracker != null
++                || mCompositorHandoff.mFlingHandedOff
++                || (mProtectionDelegate != null && mProtectionDelegate.isContentScrolling());
++    }
++
++    /**
++     * Picks the pan target: the whole editable when it fits between the top controls cover and the
++     * visible bottom, else its caret. An editable with an empty outline also uses its caret.
++     */
++    private void updateRequestedRect() {
++        Rect editable = mPanState.mEditableRect;
++        Rect caret = mPanState.mCaretRect;
++        int availableHeight = getHeight() - getPaddingBottom() - getTopControlsCoverHeight();
++        boolean useCaret =
++                !caret.isEmpty() && (editable.isEmpty() || editable.height() > availableHeight);
++        mPanState.mRequestedRect.set(useCaret ? caret : editable);
++        // The bounds are already in this ScrollView's content space. Adding scrollY again would
++        // double-count the physical pan. The page's own viewport ends where this view would end
++        // without the keyboard; the content container can be taller than that, because it keeps
++        // the largest height this view has had.
++        int neutralVisibleBottom =
++                Math.max(
++                        0,
++                        Math.min(mContent.getHeight(), getHeight() + getKeyboardIntrusion())
++                                - getPaddingBottom());
++        mPanState.mRequestedBottomClearance =
++                Math.max(0, neutralVisibleBottom - mPanState.mRequestedRect.bottom);
++    }
++
++    /**
++     * Does not start this view's own fling while a reply is due or about to be requested. The
++     * fling's frames would override the pan that the reply applies.
++     *
++     * <p>Whether a fling runs decides whether this view intercepts the next touch. So this must
++     * not depend on the keyboard: {@code mReapplyOwed}, which a change of its size sets, is not
++     * consulted here.
++     */
++    @Override
++    public void fling(int velocityY) {
++        if (mEnabled && (mPanState.mReplyPending || mPanState.mRefreshWhenIdle)) return;
++        super.fling(velocityY);
++        mOwnFlingStarted = true;
 +    }
 +
 +    /** Reapplies a retained pan after Android has delivered the latest IME-driven view size. */
@@ -2002,7 +2451,7 @@ new file mode 100644
 +                    mPanState.mRequestedRect);
 +        }
 +
-+        // The focus request normally arrives before Android finishes resizing for the keyboard.
++        // The keyboard can change height during a session; the target itself has not moved.
 +        if (mPanState.hasRequest()) {
 +            post(() -> applyRequestedPan());
 +        }
@@ -2027,7 +2476,31 @@ new file mode 100644
 +            return;
 +        }
 +
++        // Not while a newer request is out: the target on hand may have moved. And nothing changes
++        // the pan range or scrollY while the user is touching or the content is still scrolling.
++        // The pan is then owed: the reply, or the end of the touch or scroll, applies it. This
++        // method is also reached from changes of the keyboard's size, so it never asks for a
++        // request itself.
++        if (mPanState.mTargetRequestId != mPanTargetRequestId || isUserScrolling()) {
++            mPanState.mReapplyOwed = true;
++            return;
++        }
++        mPanState.mReapplyOwed = false;
++        // The keyboard changes the visible height, which decides between the editable and caret.
++        updateRequestedRect();
++        int maximumScrollY = getMaximumPanY();
++        // A keyboard that became shorter leaves less to pan over.
++        if (getScrollY() > maximumScrollY) {
++            mPanState.mUnlockedPhysicalPanY = maximumScrollY;
++            scrollTo(0, maximumScrollY);
++        }
 +        int visibleBottom = getHeight() - getPaddingBottom();
++        // A target that already sits between the top controls and the keyboard stays where it is.
++        // This keeps a pan the user chose and keeps the view still while the caret moves inside it.
++        if (mPanState.mRequestedRect.top - getScrollY() >= getTopControlsCoverHeight()
++                && mPanState.mRequestedRect.bottom - getScrollY() <= visibleBottom) {
++            return;
++        }
 +        int minimumScrollY = Math.max(0, mPanState.mRequestedRect.bottom - visibleBottom);
 +        int effectiveBottomClearance =
 +                Math.max(
@@ -2037,8 +2510,16 @@ new file mode 100644
 +        int requestedScrollY = minimumScrollY;
 +        if (minimumScrollY > 0) {
 +            requestedScrollY += effectiveBottomClearance;
++            // The clearance can be as tall as the keyboard. Keep a rectangle that fits between the
++            // top controls cover and the visible bottom below that cover; for a taller one the
++            // keyboard edge wins and its top may stay under the controls.
++            requestedScrollY =
++                    Math.max(
++                            minimumScrollY,
++                            Math.min(
++                                    requestedScrollY,
++                                    mPanState.mRequestedRect.top - getTopControlsCoverHeight()));
 +        }
-+        int maximumScrollY = getMaximumScrollY();
 +        requestedScrollY = Math.min(requestedScrollY, maximumScrollY);
 +        mPanState.mUnlockedPhysicalPanY = requestedScrollY;
 +
@@ -2083,13 +2564,47 @@ new file mode 100644
 +        super.onDetachedFromWindow();
 +    }
 +
++    /**
++     * Returns how far the top browser controls reach over this view.
++     *
++     * <p>While controls visibility is forced for the editable, the full height is reserved because
++     * shown controls may still be sliding in. Forced hidden controls are reserved too; that only
++     * shortens the pan, and the rectangle still clears the keyboard.
++     */
++    private int getTopControlsCoverHeight() {
++        if (mBrowserControlsStateProvider == null) return 0;
++        int visibleTopControlsHeight =
++                Math.round(mBrowserControlsStateProvider.getTopVisibleContentOffset());
++        boolean editableControlsForced =
++                mControlsState.mEarlyShowCaptured || mControlsState.mEditableTopControlsActive;
++        return editableControlsForced
++                ? Math.max(
++                        visibleTopControlsHeight,
++                        mBrowserControlsStateProvider.getTopControlsHeight())
++                : visibleTopControlsHeight;
++    }
++
 +    private int getMaximumScrollY() {
 +        return Math.max(
 +                0, mScrollContent.getHeight() - getHeight() + getPaddingTop() + getPaddingBottom());
 +    }
 +
++    /** Returns how far the keyboard reaches into the page's own viewport. */
++    private int getKeyboardIntrusion() {
++        return Math.max(0, -getKeyboardInset());
++    }
++
++    /**
++     * Returns the largest physical pan: the scroll range, and no more than the keyboard's
++     * intrusion. At that pan the bottom of the page's own viewport sits on the keyboard's top
++     * edge, and every rectangle inside that viewport can be shown.
++     */
++    private int getMaximumPanY() {
++        return Math.min(getMaximumScrollY(), getKeyboardIntrusion());
++    }
++
 +    private int getUnlockedPhysicalPanY() {
-+        return Math.min(mPanState.mUnlockedPhysicalPanY, getMaximumScrollY());
++        return Math.min(mPanState.mUnlockedPhysicalPanY, getMaximumPanY());
 +    }
 +
 +    private void beginTrackingGesture(MotionEvent event) {
@@ -2101,6 +2616,8 @@ new file mode 100644
 +        mGestureVelocityTracker.addMovement(event);
 +        mGesturePointerId = event.getPointerId(0);
 +        mCompositorHandoff.mCurrentGestureForwardedDelta = false;
++        mCompositorHandoff.mFlingHandedOff = false;
++        mOwnFlingStarted = false;
 +    }
 +
 +    private void endTrackingGesture() {
@@ -2110,12 +2627,13 @@ new file mode 100644
 +        }
 +        mGesturePointerId = INVALID_POINTER_ID;
 +        mCompositorHandoff.mCurrentGestureForwardedDelta = false;
++        refreshPanTargetWhenIdle();
 +    }
 +}
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebContentsObserver.java
-@@ -64,6 +64,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -65,6 +65,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
      private final ObserverList<Callback<WebContents>> mInitObservers = new ObserverList<>();
      private @Nullable Observer mObserver;
      private @Nullable GURL mLastUrl;
@@ -2123,7 +2641,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
  
      public static TabWebContentsObserver from(Tab tab) {
          TabWebContentsObserver observer = get(tab);
-@@ -109,6 +110,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -112,6 +113,7 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
  
      @Override
      public void initWebContents(WebContents webContents) {
@@ -2131,7 +2649,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
          mObserver = new Observer(webContents);
  
          for (Callback<WebContents> callback : mInitObservers) callback.onResult(webContents);
-@@ -123,6 +125,17 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -126,6 +128,17 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
          }
      }
  
@@ -2149,7 +2667,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
      public void simulateRendererKilledForTesting() {
          if (mObserver != null) {
              mObserver.primaryMainFrameRenderProcessGone(TerminationStatus.PROCESS_WAS_KILLED);
-@@ -316,6 +329,10 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
+@@ -319,6 +332,10 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
  
          @Override
          public void didFinishNavigationInPrimaryMainFrame(NavigationHandle navigation) {
@@ -2163,7 +2681,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabWebConte
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -1771,7 +1771,7 @@ public abstract class ChromeFeatureList {
+@@ -1854,7 +1854,7 @@ public abstract class ChromeFeatureList {
      public static final MutableFlagWithSafeDefault sBookmarksBarNTP =
              newMutableFlagWithSafeDefault(BOOKMARKS_BAR_NTP, false);
      public static final MutableFlagWithSafeDefault sBrowserControlsEarlyResize =
@@ -2507,14 +3025,196 @@ diff --git a/content/browser/android/overscroll_controller_android.h b/content/b
 diff --git a/content/browser/web_contents/web_contents_android.cc b/content/browser/web_contents/web_contents_android.cc
 --- a/content/browser/web_contents/web_contents_android.cc
 +++ b/content/browser/web_contents/web_contents_android.cc
-@@ -550,6 +550,12 @@ void WebContentsAndroid::ScrollFocusedEditableNodeIntoView(JNIEnv* env) {
+@@ -21,12 +21,14 @@
+ #include "base/logging.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/single_thread_task_runner.h"
+ #include "base/threading/scoped_blocking_call.h"
+ #include "cc/input/android/offset_tag_android.h"
+ #include "content/browser/android/java/gin_java_bridge_dispatcher_host.h"
+ #include "content/browser/media/media_web_contents_observer.h"
+ #include "content/browser/navigation_transitions/back_forward_transition_animation_manager_android.h"
+ #include "content/browser/renderer_host/render_view_host_impl.h"
++#include "content/browser/renderer_host/render_widget_host_impl.h"
+ #include "content/browser/renderer_host/render_widget_host_view_android.h"
+ #include "content/browser/renderer_host/view_transition_opt_in_state.h"
+ #include "content/browser/web_contents/view_structure_builder_android.h"
+@@ -36,10 +38,12 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/message_port_provider.h"
++#include "content/public/browser/render_process_host.h"
+ #include "content/public/browser/render_widget_host.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/content_switches.h"
+ #include "content/public/common/isolated_world_ids.h"
++#include "mojo/public/cpp/bindings/callback_helpers.h"
+ #include "third_party/blink/public/mojom/input/input_handler.mojom.h"
+ #include "ui/accessibility/ax_assistant_structure.h"
+ #include "ui/accessibility/ax_node_data.h"
+@@ -516,6 +520,166 @@ void WebContentsAndroid::ScrollFocusedEditableNodeIntoView(JNIEnv* env) {
      input_handler->ScrollFocusedEditableNodeIntoView();
  }
  
-+void WebContentsAndroid::UpdateFocusedElementBounds(JNIEnv* env) {
-+  auto* input_handler = web_contents_->GetFocusedFrameWidgetInputHandler();
-+  if (input_handler)
-+    input_handler->UpdateFocusedElementBounds();
++void WebContentsAndroid::RequestFocusedEditableBounds(
++    JNIEnv* env,
++    const base::android::JavaRef<jobject>& callback) {
++  // The same widget as GetFocusedFrameWidgetInputHandler(); it is kept to map
++  // its reply to the root view.
++  RenderWidgetHostImpl* widget_host = GetFocusedWidgetHost();
++  auto* input_handler =
++      widget_host ? widget_host->GetFrameWidgetInputHandler() : nullptr;
++  base::WeakPtr<RenderWidgetHostImpl> weak_widget_host;
++  if (widget_host) {
++    weak_widget_host = widget_host->GetWeakPtr();
++  }
++  ScopedJavaGlobalRef<jobject> j_callback(env, callback);
++  // Every request is answered. When nothing can be asked (the focused frame's
++  // renderer is gone), or the reply is lost with its widget or its renderer,
++  // the answer is "no editable". It comes in a task of its own: the caller is
++  // still inside its request, or the widget is going away right now.
++  base::OnceClosure reply_no_editable =
++      base::BindOnce(&WebContentsAndroid::OnFocusedEditableBounds,
++                     weak_factory_.GetWeakPtr(), j_callback, weak_widget_host,
++                     gfx::Rect(), gfx::Rect(), 0);
++  if (!input_handler) {
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, std::move(reply_no_editable));
++    return;
++  }
++  input_handler->GetFocusedEditableBounds(mojo::WrapCallbackWithDropHandler(
++      base::BindOnce(&WebContentsAndroid::OnFocusedEditableBounds,
++                     weak_factory_.GetWeakPtr(), j_callback, weak_widget_host),
++      base::BindOnce(
++          [](base::OnceClosure reply) {
++            base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++                FROM_HERE, std::move(reply));
++          },
++          std::move(reply_no_editable))));
++}
++
++void WebContentsAndroid::OnFocusedEditableBounds(
++    const base::android::JavaRef<jobject>& callback,
++    base::WeakPtr<RenderWidgetHostImpl> widget_host,
++    const gfx::Rect& editable_bounds,
++    const gfx::Rect& caret_bounds,
++    int32_t editable_dom_node_id) {
++  // A widget that is gone, or has no view to map its reply with, is reported
++  // as having no editable, so that the caller looks at what has focus now.
++  RenderWidgetHostViewBase* view =
++      widget_host ? widget_host->GetView() : nullptr;
++  int64_t editable_id = 0;
++  gfx::Rect editable_in_root;
++  gfx::Rect caret_in_root;
++  if (view && editable_dom_node_id != 0) {
++    // DOMNodeIds are unique only within a renderer process, so the process id
++    // qualifies the element.
++    editable_id = (static_cast<int64_t>(
++                       widget_host->GetProcess()->GetDeprecatedID())
++                   << 32) |
++                  static_cast<uint32_t>(editable_dom_node_id);
++    // As in RenderFrameHostImpl::FocusedElementChanged(), convert from the
++    // answering widget to the root view.
++    editable_in_root = gfx::Rect(
++        view->TransformPointToRootCoordSpace(editable_bounds.origin()),
++        editable_bounds.size());
++    caret_in_root =
++        gfx::Rect(view->TransformPointToRootCoordSpace(caret_bounds.origin()),
++                  caret_bounds.size());
++  }
++  // WaitForFocusedEditableMove(), which the caller makes from this reply,
++  // watches the widget that gave it.
++  focused_editable_widget_ = widget_host;
++  focused_editable_widget_has_editable_ = editable_id != 0;
++  JNIEnv* env = base::android::AttachCurrentThread();
++  Java_WebContentsImpl_onFocusedEditableBounds(
++      env, GetJavaObject(), callback, editable_id, editable_in_root.x(),
++      editable_in_root.y(), editable_in_root.right(), editable_in_root.bottom(),
++      caret_in_root.x(), caret_in_root.y(), caret_in_root.right(),
++      caret_in_root.bottom());
++}
++
++RenderWidgetHostImpl* WebContentsAndroid::GetFocusedWidgetHost() {
++  return web_contents_->GetFocusedRenderWidgetHost(
++      web_contents_->GetPrimaryMainFrame()->GetRenderWidgetHost());
++}
++
++void WebContentsAndroid::WaitForFocusedEditableMove(
++    JNIEnv* env,
++    base::OnceClosure&& callback) {
++  focused_editable_move_callback_ = std::move(callback);
++  if (!focus_observer_) {
++    focus_observer_ = std::make_unique<FocusObserver>(this);
++  }
++  RenderWidgetHostImpl* widget_host = focused_editable_widget_.get();
++  RenderWidgetHostImpl* focused_widget_host = GetFocusedWidgetHost();
++  // No widget can be asked now: the focused frame's renderer is gone. Looking
++  // again would give the same answer at once, so the caller's callback waits
++  // for the next focus change.
++  if (!focused_widget_host) {
++    return;
++  }
++  // The widget whose reply the caller holds is gone, or the focus has left it
++  // since. Its watch would measure against a reply that no longer describes
++  // what has focus, so the caller is told to look again.
++  if (widget_host != focused_widget_host) {
++    NotifyFocusedEditableMoved();
++    return;
++  }
++  // This widget's watch from an earlier call still waits. The renderer
++  // measures it against the widget's latest reply.
++  if (pending_watch_id_ != 0 && pending_watch_widget_.get() == widget_host) {
++    return;
++  }
++  auto* input_handler = widget_host->GetFrameWidgetInputHandler();
++  if (!input_handler) {
++    return;
++  }
++  pending_watch_id_ = ++last_watch_id_;
++  pending_watch_widget_ = widget_host->GetWeakPtr();
++  // A watch that is lost with its widget answers false, like one whose
++  // widget closed.
++  input_handler->WaitForFocusedEditableMove(
++      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
++          base::BindOnce(&WebContentsAndroid::OnFocusedEditableMoveReply,
++                         weak_factory_.GetWeakPtr(), pending_watch_id_),
++          false));
++}
++
++void WebContentsAndroid::OnFocusedEditableMoveReply(int watch_id, bool moved) {
++  // An older watch, on a widget the caller no longer waits for.
++  if (watch_id != pending_watch_id_) {
++    return;
++  }
++  pending_watch_id_ = 0;
++  pending_watch_widget_.reset();
++  // `moved` is false when the watched widget closed or went away. What it
++  // showed is lost then and the caller must look again. Not so when its last
++  // reply named no editable: nothing was followed there, and a widget that is
++  // closing would answer the next request and watch the same way at once.
++  if (moved || focused_editable_widget_has_editable_) {
++    NotifyFocusedEditableMoved();
++  }
++}
++
++void WebContentsAndroid::NotifyFocusedEditableMoved() {
++  // In a task of its own: this is reached from inside the caller's own call
++  // and from the teardown of a widget.
++  if (focused_editable_move_callback_) {
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, std::move(focused_editable_move_callback_));
++  }
++}
++
++WebContentsAndroid::FocusObserver::FocusObserver(WebContentsAndroid* owner)
++    : WebContentsObserver(owner->web_contents_), owner_(owner) {}
++
++void WebContentsAndroid::FocusObserver::OnFocusChangedInPage(
++    const FocusedNodeDetails& details) {
++  // Only the fact is used; where the element is comes from the request that
++  // the caller makes next.
++  owner_->NotifyFocusedEditableMoved();
 +}
 +
  void WebContentsAndroid::SelectAroundCaretAck(
@@ -2523,197 +3223,153 @@ diff --git a/content/browser/web_contents/web_contents_android.cc b/content/brow
 diff --git a/content/browser/web_contents/web_contents_android.h b/content/browser/web_contents/web_contents_android.h
 --- a/content/browser/web_contents/web_contents_android.h
 +++ b/content/browser/web_contents/web_contents_android.h
-@@ -111,6 +111,7 @@ class CONTENT_EXPORT WebContentsAndroid {
+@@ -19,6 +19,7 @@
+ #include "content/browser/renderer_host/navigation_controller_android.h"
+ #include "content/browser/renderer_host/render_widget_host_view_android.h"
+ #include "content/common/content_export.h"
++#include "content/public/browser/web_contents_observer.h"
+ #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
+ #include "ui/android/browser_controls_offset_tag_definitions.h"
+ 
+@@ -31,6 +32,7 @@ struct AXTreeUpdate;
+ namespace content {
+ 
+ class BackForwardTransitionAnimationManagerAndroid;
++class RenderWidgetHostImpl;
+ class WebContents;
+ class WebContentsImpl;
+ 
+@@ -111,6 +113,10 @@ class CONTENT_EXPORT WebContentsAndroid {
    bool IsFullscreenForCurrentTab(JNIEnv* env);
    void ExitFullscreen(JNIEnv* env);
    void ScrollFocusedEditableNodeIntoView(JNIEnv* env);
-+  void UpdateFocusedElementBounds(JNIEnv* env);
++  void RequestFocusedEditableBounds(
++      JNIEnv* env,
++      const base::android::JavaRef<jobject>& callback);
++  void WaitForFocusedEditableMove(JNIEnv* env, base::OnceClosure&& callback);
    void SelectAroundCaret(JNIEnv* env,
                           int32_t granularity,
                           bool should_show_handle,
-diff --git a/content/public/android/java/src/org/chromium/content/browser/input/ImeAdapterImpl.java b/content/public/android/java/src/org/chromium/content/browser/input/ImeAdapterImpl.java
---- a/content/public/android/java/src/org/chromium/content/browser/input/ImeAdapterImpl.java
-+++ b/content/public/android/java/src/org/chromium/content/browser/input/ImeAdapterImpl.java
-@@ -187,6 +187,13 @@ public class ImeAdapterImpl
-     // Reusable scratch rect for querying the current visible display frame.
-     private final Rect mCurrentDisplayFrameRect = new Rect();
+@@ -290,6 +296,20 @@ class CONTENT_EXPORT WebContentsAndroid {
+                             int endOffset,
+                             int surroundingTextLength,
+                             blink::mojom::SelectAroundCaretResultPtr result);
++  // Passes the reply to RequestFocusedEditableBounds() on to `callback`, in
++  // root view coordinates. `widget_host` is the widget that was asked.
++  void OnFocusedEditableBounds(
++      const base::android::JavaRef<jobject>& callback,
++      base::WeakPtr<RenderWidgetHostImpl> widget_host,
++      const gfx::Rect& editable_bounds,
++      const gfx::Rect& caret_bounds,
++      int32_t editable_dom_node_id);
++  // The widget that RequestFocusedEditableBounds() asks now.
++  RenderWidgetHostImpl* GetFocusedWidgetHost();
++  // The answer of the renderer watch with id `watch_id`.
++  void OnFocusedEditableMoveReply(int watch_id, bool moved);
++  // Runs the callback of WaitForFocusedEditableMove(), if one waits.
++  void NotifyFocusedEditableMoved();
+   // Walks over the AXTreeUpdate and creates a light weight snapshot.
+   void AXTreeSnapshotCallback(
+       const base::android::JavaRef<jobject>& view_structure_root,
+@@ -325,6 +345,31 @@ class CONTENT_EXPORT WebContentsAndroid {
  
-+    // Bounds of the focused Blink editable in container-view pixels. Used as a fallback pan
-+    // target when caret geometry is unavailable.
-+    private final Rect mFocusedEditableRectPix = new Rect();
-+
-+    // Last caret bounds received through CursorAnchorInfo, in container-view pixels.
-+    private final Rect mFocusedEditableCaretRectPix = new Rect();
-+
-     // Keep the current configuration to detect the change when onConfigurationChanged() is called.
-     private Configuration mCurrentConfig;
+   raw_ptr<BrowserControlsOffsetTagMediator> offset_tag_mediator_ = nullptr;
  
-@@ -1027,6 +1034,11 @@ public class ImeAdapterImpl
-             }
-             mWebContents.scrollFocusedEditableNodeIntoView();
-         }
++  // Tells NotifyFocusedEditableMoved() about focus changes in the page.
++  class FocusObserver : public WebContentsObserver {
++   public:
++    explicit FocusObserver(WebContentsAndroid* owner);
 +
-+        if (resultCode == InputMethodManager.RESULT_SHOWN
-+                || resultCode == InputMethodManager.RESULT_UNCHANGED_SHOWN) {
-+            containerView.post(this::requestFocusedTextInputRectangleOnScreen);
-+        }
-     }
++    void OnFocusChangedInPage(const FocusedNodeDetails& details) override;
++
++   private:
++    const raw_ptr<WebContentsAndroid> owner_;
++  };
++
++  // State of WaitForFocusedEditableMove(). The callback runs once, when the
++  // watched widget reports a move or is lost, or the focus changes.
++  base::OnceClosure focused_editable_move_callback_;
++  std::unique_ptr<FocusObserver> focus_observer_;
++  // The widget that gave the reply last passed to Java, and whether that
++  // reply named an editable.
++  base::WeakPtr<RenderWidgetHostImpl> focused_editable_widget_;
++  bool focused_editable_widget_has_editable_ = false;
++  // The renderer watch whose answer counts: its widget and its id, 0 when
++  // none waits. Answers of older watches are ignored.
++  base::WeakPtr<RenderWidgetHostImpl> pending_watch_widget_;
++  int pending_watch_id_ = 0;
++  int last_watch_id_ = 0;
++
+   base::WeakPtrFactory<WebContentsAndroid> weak_factory_{this};
+ };
  
-     @CalledByNative
-@@ -1047,6 +1059,29 @@ public class ImeAdapterImpl
-                 ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK);
-     }
- 
-+    private void requestFocusedTextInputRectangleOnScreen() {
-+        if (!isValid()) return;
-+
-+        boolean usingCaret = !mFocusedEditableCaretRectPix.isEmpty();
-+        Rect requestedRect = usingCaret ? mFocusedEditableCaretRectPix : mFocusedEditableRectPix;
-+        if (requestedRect.isEmpty()) return;
-+
-+        boolean handled =
-+                getContainerView()
-+                        .requestRectangleOnScreen(
-+                                new Rect(requestedRect),
-+                                /* immediate= */ false);
-+
-+        if (DEBUG_LOGS) {
-+            Log.i(
-+                TAG,
-+                "--requestRectangleOnScreen source=%s rect=%s handled=%b",
-+                usingCaret ? "caret" : "editable",
-+                requestedRect,
-+                handled);
-+        }
-+    }
-+
-     @Override
-     public ResultReceiver getNewShowKeyboardReceiver() {
-         if (mShowKeyboardResultReceiver == null) {
-@@ -1693,6 +1728,31 @@ public class ImeAdapterImpl
- 
-         View containerView = getContainerView();
- 
-+        mFocusedEditableCaretRectPix.setEmpty();
-+        if (isEditable) {
-+            mFocusedEditableRectPix.set(
-+                    fromCssToDevicePix(nodeLeftDip, nodeTopDip, nodeRightDip, nodeBottomDip));
-+            if (DEBUG_LOGS) {
-+                Log.i(
-+                    TAG,
-+                    "--focusedEditableGeometry css=[%d,%d - %d,%d] pix=%s",
-+                    nodeLeftDip,
-+                    nodeTopDip,
-+                    nodeRightDip,
-+                    nodeBottomDip,
-+                    mFocusedEditableRectPix);
-+            }
-+            if (isValid()) {
-+                ImeAdapterImplJni.get()
-+                        .requestCursorUpdate(
-+                                mNativeImeAdapterAndroid,
-+                                true /* immediate request */,
-+                                false /* disable monitoring */);
-+            }
-+        } else {
-+            mFocusedEditableRectPix.setEmpty();
-+        }
-+
-         // Update edit bounds to stylus writing service.
-         if (mWebContents.getStylusWritingHandler() != null) {
-             RenderCoordinatesImpl coords = mWebContents.getRenderCoordinates();
-@@ -1951,6 +2011,26 @@ public class ImeAdapterImpl
-         return bounds;
-     }
- 
-+    /**
-+     * Converts bounds from CSS pixels to device pixels, accounting for page scale, device scale,
-+     * and content Y offset.
-+     *
-+     * @param left left X coordinate in CSS pixels
-+     * @param top top Y coordinate in CSS pixels
-+     * @param right right X coordinate in CSS pixels
-+     * @param bottom bottom Y coordinate in CSS pixels
-+     * @return {@link Rect} with the device pixel equivalents of the provided coordinates.
-+     */
-+    private Rect fromCssToDevicePix(float left, float top, float right, float bottom) {
-+        RenderCoordinatesImpl coords = mWebContents.getRenderCoordinates();
-+        final int topOffset = coords.getContentOffsetYPixInt();
-+        return new Rect(
-+                (int) coords.fromLocalCssToPix(left),
-+                ((int) coords.fromLocalCssToPix(top)) + topOffset,
-+                (int) coords.fromLocalCssToPix(right),
-+                ((int) coords.fromLocalCssToPix(bottom)) + topOffset);
-+    }
-+
-     /**
-      * Update the cached CursorAnchorInfo data. This may or may not trigger an update to the
-      * platform.
-@@ -1967,6 +2047,35 @@ public class ImeAdapterImpl
-                 mCursorAnchorInfoController.updateCursorAnchorInfoData(
-                         cursorAnchorInfo, containerView);
- 
-+        if (cursorAnchorInfo.insertionMarker != null) {
-+            var caretCss = cursorAnchorInfo.insertionMarker;
-+            Rect cachedCaretPix =
-+                    fromCssToDevicePix(
-+                            caretCss.x,
-+                            caretCss.y,
-+                            caretCss.x + caretCss.width,
-+                            caretCss.y + caretCss.height);
-+            // A collapsed caret is a vertical line, but Rect.isEmpty() also treats a
-+            // zero-width rectangle as empty. Preserve it as a one-pixel pan target.
-+            cachedCaretPix.right = Math.max(cachedCaretPix.left + 1, cachedCaretPix.right);
-+            mFocusedEditableCaretRectPix.set(cachedCaretPix);
-+            if (DEBUG_LOGS) {
-+                Log.i(
-+                    TAG,
-+                    "--cursorAnchorGeometry selectionMove=%b css=[%d,%d %dx%d]"
-+                            + " focusedPix=%s caretPix=%s",
-+                    isSelectionMove,
-+                    caretCss.x,
-+                    caretCss.y,
-+                    caretCss.width,
-+                    caretCss.height,
-+                    mFocusedEditableRectPix,
-+                    mFocusedEditableCaretRectPix);
-+            }
-+        } else {
-+            mFocusedEditableCaretRectPix.setEmpty();
-+        }
-+
-         // Request view system keep caret on screen when moved.
-         if (isSelectionMove
-                 && cursorAnchorInfo.insertionMarker != null
-@@ -1980,6 +2089,7 @@ public class ImeAdapterImpl
-                             caretCss.x + caretCss.width,
-                             caretCss.y + caretCss.height,
-                             containerView);
-+            if (DEBUG_LOGS) Log.i(TAG, "--cursorRectangleOnScreen pix=%s", caretPix);
- 
-             if (caretPix != null) {
-                 // Note: `SDK_INT_FULL` added in `BAKLAVA`, hence two checks.
 diff --git a/content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java b/content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java
 --- a/content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java
 +++ b/content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java
-@@ -695,6 +695,12 @@ public class WebContentsImpl
+@@ -703,6 +703,54 @@ public class WebContentsImpl
          WebContentsImplJni.get().scrollFocusedEditableNodeIntoView(mNativeWebContentsAndroid);
      }
  
 +    @Override
-+    public void updateFocusedElementBounds() {
++    public void requestFocusedEditableBounds(WebContents.FocusedEditableBoundsCallback callback) {
 +        checkNotDestroyed();
-+        WebContentsImplJni.get().updateFocusedElementBounds(mNativeWebContentsAndroid);
++        WebContentsImplJni.get().requestFocusedEditableBounds(mNativeWebContentsAndroid, callback);
++    }
++
++    @Override
++    public void waitForFocusedEditableMove(Runnable callback) {
++        checkNotDestroyed();
++        WebContentsImplJni.get().waitForFocusedEditableMove(mNativeWebContentsAndroid, callback);
++    }
++
++    @CalledByNative
++    private void onFocusedEditableBounds(
++            WebContents.FocusedEditableBoundsCallback callback,
++            long editableId,
++            int left,
++            int top,
++            int right,
++            int bottom,
++            int caretLeft,
++            int caretTop,
++            int caretRight,
++            int caretBottom) {
++        Rect caretBounds = fromViewportDipToViewPix(caretLeft, caretTop, caretRight, caretBottom);
++        // A collapsed caret is a vertical line, but Rect.isEmpty() also treats a zero-width
++        // rectangle as empty. Keep it one pixel wide.
++        if (caretBounds.height() > 0) {
++            caretBounds.right = Math.max(caretBounds.left + 1, caretBounds.right);
++        }
++        callback.onFocusedEditableBounds(
++                editableId, fromViewportDipToViewPix(left, top, right, bottom), caretBounds);
++    }
++
++    /**
++     * Converts bounds from root view DIPs, which already include the page scale, to container
++     * view pixels: the device scale, then the top controls content offset.
++     */
++    private Rect fromViewportDipToViewPix(int left, int top, int right, int bottom) {
++        float scale = mRenderCoordinates.getDeviceScaleFactor();
++        int topOffset = mRenderCoordinates.getContentOffsetYPixInt();
++        return new Rect(
++                (int) (left * scale),
++                (int) (top * scale) + topOffset,
++                (int) (right * scale),
++                (int) (bottom * scale) + topOffset);
 +    }
 +
      @Override
      public void selectAroundCaret(
              @SelectionGranularity int granularity,
-@@ -1432,6 +1438,8 @@ public class WebContentsImpl
+@@ -1426,6 +1474,12 @@ public class WebContentsImpl
  
          void scrollFocusedEditableNodeIntoView(long nativeWebContentsAndroid);
  
-+        void updateFocusedElementBounds(long nativeWebContentsAndroid);
++        void requestFocusedEditableBounds(
++                long nativeWebContentsAndroid, WebContents.FocusedEditableBoundsCallback callback);
++
++        void waitForFocusedEditableMove(
++                long nativeWebContentsAndroid, @JniType("base::OnceClosure") Runnable callback);
 +
          void selectAroundCaret(
                  long nativeWebContentsAndroid,
@@ -2721,12 +3377,41 @@ diff --git a/content/public/android/java/src/org/chromium/content/browser/webcon
 diff --git a/content/public/android/java/src/org/chromium/content_public/browser/WebContents.java b/content/public/android/java/src/org/chromium/content_public/browser/WebContents.java
 --- a/content/public/android/java/src/org/chromium/content_public/browser/WebContents.java
 +++ b/content/public/android/java/src/org/chromium/content_public/browser/WebContents.java
-@@ -315,6 +315,9 @@ public interface WebContents extends Parcelable {
+@@ -314,6 +314,38 @@ public interface WebContents extends Parcelable {
      /** Brings the Editable to the visible area while IME is up to make easier for inputing text. */
      void scrollFocusedEditableNodeIntoView();
  
-+    /** Recomputes the focused element bounds after a renderer viewport resize. */
-+    void updateFocusedElementBounds();
++    /** Receives the reply to {@link #requestFocusedEditableBounds}. */
++    interface FocusedEditableBoundsCallback {
++        /**
++         * @param editableId Identifies the focused editable element: its renderer process id in
++         *     the high 32 bits and its DOMNodeId in the low 32 bits. 0 when no editable element
++         *     has focus; both rectangles are then empty.
++         * @param editableBounds The element's bounds in container view pixels; may be empty.
++         * @param caretBounds The bounds of its caret (the focus end of the selection) in container
++         *     view pixels; empty when it has none.
++         */
++        void onFocusedEditableBounds(long editableId, Rect editableBounds, Rect caretBounds);
++    }
++
++    /**
++     * Asks the renderer for the focused editable element's identity, bounds and caret bounds. The
++     * three are computed together, after the renderer has caught up with the scroll position and
++     * browser controls that were on screen at the time of this call. Every call is answered, in a
++     * task of its own: when no frame can be asked, or the focused frame goes away first, the reply
++     * says that no editable has focus.
++     */
++    void requestFocusedEditableBounds(FocusedEditableBoundsCallback callback);
++
++    /**
++     * Runs {@code callback} once, in a task of its own, when the last {@link
++     * #requestFocusedEditableBounds} reply no longer describes the focused editable: the focus
++     * changed, the caret moved to another line, the frame was moved by its embedder, or the frame
++     * that gave the reply went away. Call it from that reply's callback. The callback is told only
++     * that this happened, not where anything is. A newer call replaces an older one, which then
++     * never runs.
++     */
++    void waitForFocusedEditableMove(Runnable callback);
 +
      /**
       * Selects at the specified granularity around the caret and potentially shows the selection
@@ -2734,12 +3419,15 @@ diff --git a/content/public/android/java/src/org/chromium/content_public/browser
 diff --git a/content/public/test/android/javatests/src/org/chromium/content_public/browser/test/mock/MockWebContents.java b/content/public/test/android/javatests/src/org/chromium/content_public/browser/test/mock/MockWebContents.java
 --- a/content/public/test/android/javatests/src/org/chromium/content_public/browser/test/mock/MockWebContents.java
 +++ b/content/public/test/android/javatests/src/org/chromium/content_public/browser/test/mock/MockWebContents.java
-@@ -215,6 +215,9 @@ public class MockWebContents implements WebContents, WebContentsObserver.Observa
+@@ -215,6 +215,12 @@ public class MockWebContents implements WebContents, WebContentsObserver.Observa
      @Override
      public void scrollFocusedEditableNodeIntoView() {}
  
 +    @Override
-+    public void updateFocusedElementBounds() {}
++    public void requestFocusedEditableBounds(FocusedEditableBoundsCallback callback) {}
++
++    @Override
++    public void waitForFocusedEditableMove(Runnable callback) {}
 +
      @Override
      public void selectAroundCaret(
@@ -2787,17 +3475,52 @@ new file mode 100644
 diff --git a/third_party/blink/public/mojom/input/input_handler.mojom b/third_party/blink/public/mojom/input/input_handler.mojom
 --- a/third_party/blink/public/mojom/input/input_handler.mojom
 +++ b/third_party/blink/public/mojom/input/input_handler.mojom
-@@ -438,6 +438,10 @@ interface FrameWidgetInputHandler {
+@@ -438,6 +438,26 @@ interface FrameWidgetInputHandler {
    // editable divs).
    ScrollFocusedEditableNodeIntoView();
  
-+  // Recomputes and sends the current focused element bounds to the browser.
-+  // Used when browser UI resizes the renderer viewport without changing focus.
-+  UpdateFocusedElementBounds();
++  // Replies with the bounds of the focused editable element, the bounds of
++  // its caret (the focus end of the selection) and its DOMNodeId, computed
++  // together. The bounds are in DIPs relative to this widget. The reply is
++  // sent at the end of the second main frame after the request, so that it
++  // includes the compositor's scroll and browser controls changes from before
++  // the request. The id is 0 and the bounds are empty when no editable element
++  // has focus in this widget.
++  GetFocusedEditableBounds()
++      => (gfx.mojom.Rect editable_bounds,
++          gfx.mojom.Rect caret_bounds,
++          int32 editable_dom_node_id);
++
++  // Replies true at the end of the first main frame in which the focused
++  // editable element, the vertical extent of its caret, or the place its
++  // embedder gives this widget's frame differs from what the last
++  // GetFocusedEditableBounds() reply of this widget described. Replies false
++  // when a newer call replaces this one or the widget closes. The reply
++  // carries no geometry; the caller asks again for that.
++  WaitForFocusedEditableMove() => (bool moved);
 +
    // Replies when the next PageScaleAnimation has completed. Can only be called
    // on the outermost main frame. Can be used to reliably wait for a
    // ScrollFocusedEditableNodeIntoView to complete since that may create a
+diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -6287,6 +6287,15 @@ void Document::SendFocusNotification(Element* new_focused_element,
+   GetFrame()->GetLocalFrameHostRemote().FocusedElementChanged(
+       is_editable, is_richly_editable, element_bounds_in_dips, focus_type,
+       std::move(dom_node_id));
++
++#if BUILDFLAG(IS_ANDROID)
++  // The widget sends this again if the element's editability changes while it
++  // keeps the focus, so it is told what the browser now holds.
++  if (auto* widget = static_cast<WebFrameWidgetImpl*>(
++          GetFrame()->GetWidgetForLocalRoot())) {
++    widget->DidSendFocusNotification(new_focused_element, is_editable);
++  }
++#endif
+ }
+ 
+ void Document::NotifyFocusedElementChanged(Element* old_focused_element,
 diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 --- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
@@ -2809,7 +3532,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b
  #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
  #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
  #include "third_party/blink/renderer/core/html/html_element.h"
-@@ -614,7 +615,11 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
+@@ -632,7 +633,11 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
                          keyboard_rect.width() / scale_factor,
                          keyboard_rect.height() / scale_factor);
  
@@ -2877,36 +3600,258 @@ diff --git a/third_party/blink/renderer/core/frame/viewport_data.h b/third_party
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
-@@ -2033,6 +2033,8 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
-              widget_base_->VisibleViewportSize()](RemoteFrame* remote_frame) {
-           remote_frame->DidChangeVisibleViewportSize(visible_viewport_size);
-         });
-+
-+    UpdateFocusedElementBounds();
-   }
+@@ -56,6 +56,7 @@
+ #include "cc/trees/layer_tree_host.h"
+ #include "cc/trees/swap_promise.h"
+ #include "components/viz/common/resources/transferable_resource.h"
++#include "mojo/public/cpp/bindings/callback_helpers.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/features_generated.h"
+ #include "third_party/blink/public/common/metrics/document_update_reason.h"
+@@ -594,6 +595,12 @@ void WebFrameWidgetImpl::Close(DetachReason detach_reason) {
+   // These WeakPtrs must be invalidated for WidgetInputHandlerManager at the
+   // same time as the WidgetBase is.
+   input_handler_weak_ptr_factory_.InvalidateWeakPtrs();
++  // No main frame follows, so the waiting GetFocusedEditableBounds() callbacks
++  // reply now that nothing is focused, and WaitForFocusedEditableMove() that
++  // nothing moved.
++  new_focused_editable_bounds_callbacks_.clear();
++  focused_editable_bounds_callbacks_.clear();
++  focused_editable_move_callback_.Reset();
+   receiver_.reset();
+   input_target_receivers_.Clear();
+ }
+@@ -1751,6 +1758,9 @@ void WebFrameWidgetImpl::Trace(Visitor* visitor) const {
+   visitor->Trace(device_emulator_);
+   visitor->Trace(animation_frame_timing_monitor_);
+   visitor->Trace(unbounded_surface_state_);
++#if BUILDFLAG(IS_ANDROID)
++  visitor->Trace(focus_notification_element_);
++#endif
+   AnimationFrameTimingMonitor::Client::Trace(visitor);
+ }
  
-   SetWindowShowState(visual_properties.window_show_state);
-@@ -5176,6 +5178,24 @@ void WebFrameWidgetImpl::ScrollFocusedEditableNodeIntoView() {
+@@ -1897,6 +1907,17 @@ void WebFrameWidgetImpl::DidBeginMainFrame() {
+   if (Page* page = local_root_frame->GetPage()) {
+     page->Animator().PostAnimate();
+   }
++
++#if BUILDFLAG(IS_ANDROID)
++  SendFocusNotificationIfEditabilityChanged();
++#endif
++  if (!focused_editable_bounds_callbacks_.empty() ||
++      !new_focused_editable_bounds_callbacks_.empty()) {
++    RunFocusedEditableBoundsCallbacks();
++  }
++  if (focused_editable_move_callback_) {
++    RunFocusedEditableMoveCallbackIfMoved();
++  }
+ }
+ 
+ void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
+@@ -2212,10 +2233,27 @@ void WebFrameWidgetImpl::ApplyVisualPropertiesSizing(
+       auto* device_emulator = DeviceEmulator();
+       size_ = widget_base_->DIPsToCeiledBlinkSpace(
+           device_emulator->ViewWindowSize());
++      gfx::Size visible_viewport_size = widget_base_->DIPsToCeiledBlinkSpace(
++          widget_base_->VisibleViewportSize());
++#if BUILDFLAG(IS_ANDROID)
++      // The emulator makes the visible viewport as large as the widget, which
++      // drops the browser's inset of the visual viewport for the keyboard. A
++      // document with the keyboard geometry protection off gets Chromium's
++      // standard keyboard behavior, so the inset is put back, scaled like the
++      // widget. With the protection on the browser sends no such inset.
++      if (!GetPage()->IsAndroidProtectedKeyboardGeometryEnabled(
++              LocalRootImpl()->GetFrame())) {
++        const int inset_device_px = std::max(
++            0, visual_properties.new_size_device_px.height() -
++                   visual_properties.visible_viewport_size_device_px.height());
++        visible_viewport_size.set_height(std::max(
++            0, visible_viewport_size.height() -
++                   base::ClampRound(inset_device_px /
++                                    device_emulator->scale())));
++      }
++#endif
+       View()->ResizeWithBrowserControls(
+-          size_.value(),
+-          widget_base_->DIPsToCeiledBlinkSpace(
+-              widget_base_->VisibleViewportSize()),
++          size_.value(), visible_viewport_size,
+           visual_properties.browser_controls_params);
+       return;
+     }
+@@ -2564,6 +2602,12 @@ void WebFrameWidgetImpl::ApplyViewportIntersection(
+   }
+   LocalRootImpl()->GetFrame()->SetViewportIntersectionFromParent(
+       *intersection_state);
++  // The embedder may have moved this frame. That alone does not always
++  // schedule a frame here, and WaitForFocusedEditableMove() is answered at
++  // the end of one.
++  if (focused_editable_move_callback_) {
++    ScheduleAnimation(cc::BeginMainFrameReason::kOther, /*urgent=*/false);
++  }
+ }
+ 
+ void WebFrameWidgetImpl::EnableDeviceEmulation(
+@@ -5427,6 +5471,162 @@ void WebFrameWidgetImpl::ScrollFocusedEditableNodeIntoView() {
    local_frame->ScrollFocusedEditableElementIntoView();
  }
  
-+void WebFrameWidgetImpl::UpdateFocusedElementBounds() {
-+  Element* focused_element = FocusedElement();
-+  if (!focused_element)
-+    return;
-+
-+  EditContext* edit_context =
-+      focused_element->GetDocument()
-+          .GetFrame()
-+          ->GetInputMethodController()
-+          .GetActiveEditContext();
-+
-+  if (!WebElement(focused_element).IsEditable() && !edit_context)
-+    return;
-+
-+  focused_element->GetDocument().SendFocusNotification(
-+      focused_element, mojom::blink::FocusType::kNone);
++void WebFrameWidgetImpl::GetFocusedEditableBounds(
++    GetFocusedEditableBoundsCallback callback) {
++  // A callback that is dropped without an answer, as in Close(), replies that
++  // nothing is focused.
++  new_focused_editable_bounds_callbacks_.push_back(
++      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
++          std::move(callback), gfx::Rect(), gfx::Rect(), kInvalidDOMNodeId));
++  ScheduleAnimation(cc::BeginMainFrameReason::kOther, /*urgent=*/false);
 +}
++
++void WebFrameWidgetImpl::RunFocusedEditableBoundsCallbacks() {
++  // Each main frame starts by applying the compositor's scroll and browser
++  // controls changes as of the time the compositor sent it. A frame that was
++  // already sent when a callback arrived may be older than the browser's
++  // request, so a callback waits for the end of one frame and is answered at
++  // the end of the next, which the compositor sent after the first one ran.
++  Vector<GetFocusedEditableBoundsCallback> callbacks;
++  callbacks.swap(focused_editable_bounds_callbacks_);
++  focused_editable_bounds_callbacks_.swap(
++      new_focused_editable_bounds_callbacks_);
++  if (!focused_editable_bounds_callbacks_.empty()) {
++    ScheduleAnimation(cc::BeginMainFrameReason::kOther, /*urgent=*/false);
++  }
++  if (callbacks.empty()) {
++    return;
++  }
++
++  gfx::Rect editable_bounds;
++  gfx::Rect caret_bounds;
++  DOMNodeId editable_dom_node_id = kInvalidDOMNodeId;
++  if (Element* element = FocusedEditableInWidget()) {
++    // The same bounds as Document::SendFocusNotification().
++    if (element->IsSVGElement()) {
++      editable_bounds = element->BoundsInWidget();
++    } else {
++      for (const gfx::Rect& outline_rect :
++           element->OutlineRectsInWidget(DocumentUpdateReason::kFocus)) {
++        editable_bounds.Union(outline_rect);
++      }
++    }
++    editable_bounds = widget_base_->BlinkSpaceToEnclosedDIPs(editable_bounds);
++    caret_bounds = FocusedEditableCaretBounds(*element);
++    editable_dom_node_id = element->GetDomNodeId();
++  }
++  reported_focused_editable_id_ = editable_dom_node_id;
++  reported_focused_editable_caret_ = caret_bounds;
++  reported_main_frame_transform_ =
++      LocalRootImpl()->GetFrame()->RemoteMainFrameTransform();
++  for (GetFocusedEditableBoundsCallback& callback : callbacks) {
++    std::move(callback).Run(editable_bounds, caret_bounds,
++                            editable_dom_node_id);
++  }
++}
++
++Element* WebFrameWidgetImpl::FocusedEditableInWidget() const {
++  LocalFrame* frame = FocusedLocalFrameInWidget();
++  Document* document = frame ? frame->GetDocument() : nullptr;
++  Element* element = document ? document->FocusedElement() : nullptr;
++  if (!element ||
++      !(WebElement(element).IsEditable() ||
++        frame->GetInputMethodController().GetActiveEditContext())) {
++    return nullptr;
++  }
++  return element;
++}
++
++gfx::Rect WebFrameWidgetImpl::FocusedEditableCaretBounds(
++    const Element& editable) {
++  // The caret is the editor's own, as in CalculateCursorAnchorInfo(): an
++  // active EditContext reports its selection bounds itself, and the DOM
++  // selection counts only if it lies inside `editable`. A text control's
++  // selection is in its shadow tree.
++  LocalFrame* frame = editable.GetDocument().GetFrame();
++  gfx::Rect caret_bounds;
++  if (frame->GetInputMethodController().GetActiveEditContext()) {
++    if (WebInputMethodController* controller =
++            GetActiveWebInputMethodController()) {
++      gfx::Rect control_bounds;
++      controller->GetLayoutBounds(&control_bounds, &caret_bounds);
++    }
++  } else {
++    const Node* focus_node =
++        frame->Selection().GetSelectionInDomTree().Focus().AnchorNode();
++    if (focus_node &&
++        editable.IsShadowIncludingInclusiveAncestorOf(*focus_node)) {
++      // The same caret bounds as GetSelectionBoundsInWindow().
++      gfx::Rect anchor_bounds;
++      CalculateSelectionBounds(anchor_bounds, caret_bounds);
++    }
++  }
++  return widget_base_->BlinkSpaceToEnclosedDIPs(caret_bounds);
++}
++
++void WebFrameWidgetImpl::WaitForFocusedEditableMove(
++    WaitForFocusedEditableMoveCallback callback) {
++  // Only the newest call waits. One that is replaced here, or dropped without
++  // an answer as in Close(), replies that nothing moved.
++  if (focused_editable_move_callback_) {
++    std::move(focused_editable_move_callback_).Run(false);
++  }
++  focused_editable_move_callback_ = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
++      std::move(callback), false);
++  // A move since the last GetFocusedEditableBounds() reply may already have
++  // had its frame.
++  ScheduleAnimation(cc::BeginMainFrameReason::kOther, /*urgent=*/false);
++}
++
++void WebFrameWidgetImpl::RunFocusedEditableMoveCallbackIfMoved() {
++  // Only the caret is read here, every frame while a call waits: the outline
++  // of a large editable is too costly for that. Horizontal moves of the caret
++  // do not count. A frame in another process than its embedder also compares
++  // where the embedder has put it; for other widgets that never changes.
++  Element* element = FocusedEditableInWidget();
++  const DOMNodeId editable_dom_node_id =
++      element ? element->GetDomNodeId() : kInvalidDOMNodeId;
++  const gfx::Rect caret_bounds =
++      element ? FocusedEditableCaretBounds(*element) : gfx::Rect();
++  if (editable_dom_node_id != reported_focused_editable_id_ ||
++      caret_bounds.y() != reported_focused_editable_caret_.y() ||
++      caret_bounds.height() != reported_focused_editable_caret_.height() ||
++      LocalRootImpl()->GetFrame()->RemoteMainFrameTransform() !=
++          reported_main_frame_transform_) {
++    std::move(focused_editable_move_callback_).Run(true);
++  }
++}
++
++#if BUILDFLAG(IS_ANDROID)
++void WebFrameWidgetImpl::DidSendFocusNotification(Element* element,
++                                                  bool is_editable) {
++  focus_notification_element_ = element;
++  focus_notification_was_editable_ = is_editable;
++}
++
++void WebFrameWidgetImpl::SendFocusNotificationIfEditabilityChanged() {
++  // The browser learns whether the focused element is editable from focus
++  // notifications only, and the keyboard geometry protection there reads it.
++  // Send one more when the element that the last notification was about still
++  // has the focus and is no longer what that notification said, as when
++  // script sets or removes contenteditable on it.
++  LocalFrame* frame = FocusedLocalFrameInWidget();
++  Document* document = frame ? frame->GetDocument() : nullptr;
++  Element* element = document ? document->FocusedElement() : nullptr;
++  if (!element || element != focus_notification_element_ ||
++      WebElement(element).IsEditable() == focus_notification_was_editable_) {
++    return;
++  }
++  if (GetPage()->IsAndroidProtectedKeyboardGeometryEnabled(frame)) {
++    // This comes back through DidSendFocusNotification().
++    document->SendFocusNotification(element, mojom::blink::FocusType::kNone);
++  } else {
++    // Nothing reads it there. Do not test the setting again every frame.
++    focus_notification_was_editable_ = !focus_notification_was_editable_;
++  }
++}
++#endif  // BUILDFLAG(IS_ANDROID)
 +
  void WebFrameWidgetImpl::WaitForPageScaleAnimationForTesting(
      WaitForPageScaleAnimationForTestingCallback callback) {
@@ -2914,18 +3859,115 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/third_party/blink/renderer/core/frame/web_frame_widget_impl.h
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.h
-@@ -1043,6 +1043,7 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -80,6 +80,7 @@
+ #include "third_party/blink/renderer/core/page/viewport_description.h"
+ #include "third_party/blink/renderer/platform/allow_discouraged_type.h"
+ #include "third_party/blink/renderer/platform/graphics/apply_viewport_changes.h"
++#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
+ #include "third_party/blink/renderer/platform/graphics/paint/paint_image.h"
+ #include "third_party/blink/renderer/platform/heap/member.h"
+ #include "third_party/blink/renderer/platform/mojo/heap_mojo_associated_receiver.h"
+@@ -94,10 +95,13 @@
+ #include "third_party/blink/renderer/platform/widget/widget_base_client.h"
+ #include "third_party/blink/renderer/platform/wtf/casting.h"
+ #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
+ #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
+ #include "ui/base/mojom/menu_source_type.mojom-blink-forward.h"
+ #include "ui/base/mojom/window_show_state.mojom-blink-forward.h"
+ #include "ui/gfx/ca_layer_result.h"
++#include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/transform.h"
+ 
+ namespace gfx {
+ class Point;
+@@ -873,6 +877,13 @@ class CORE_EXPORT WebFrameWidgetImpl
+   void OnResizableChanged(bool new_resizable);
+ #endif
+ 
++#if BUILDFLAG(IS_ANDROID)
++  // Called by Document::SendFocusNotification(): the browser was just told
++  // whether `element`, the focused element of a frame of this widget, is
++  // editable.
++  void DidSendFocusNotification(Element* element, bool is_editable);
++#endif
++
+  protected:
+   // WidgetBaseClient overrides:
+   void ScheduleAnimation(cc::BeginMainFrameReason, bool urgent) override;
+@@ -1047,6 +1058,10 @@ class CORE_EXPORT WebFrameWidgetImpl
        mojom::blink::SelectionMenuBehavior behavior) override;
    void MoveRangeSelectionExtent(const gfx::Point& extent_in_dips) override;
    void ScrollFocusedEditableNodeIntoView() override;
-+  void UpdateFocusedElementBounds() override;
++  void GetFocusedEditableBounds(
++      GetFocusedEditableBoundsCallback callback) override;
++  void WaitForFocusedEditableMove(
++      WaitForFocusedEditableMoveCallback callback) override;
    void WaitForPageScaleAnimationForTesting(
        WaitForPageScaleAnimationForTestingCallback callback) override;
    void MoveCaret(const gfx::Point& point_in_dips) override;
+@@ -1157,6 +1172,28 @@ class CORE_EXPORT WebFrameWidgetImpl
+   // associated `WebView`.
+   Element* FocusedElement() const;
+ 
++  // The focused element of this widget if it is editable, else null.
++  Element* FocusedEditableInWidget() const;
++
++  // The caret of `editable`, the focused editable of this widget, in widget
++  // DIPs. Empty when it has none of its own.
++  gfx::Rect FocusedEditableCaretBounds(const Element& editable);
++
++  // Answers GetFocusedEditableBounds(). Called at the end of each main frame.
++  void RunFocusedEditableBoundsCallbacks();
++
++  // Answers WaitForFocusedEditableMove() if the focused editable, the
++  // vertical extent of its caret or this frame's place in its embedder
++  // changed. Called at the end of each main frame.
++  void RunFocusedEditableMoveCallbackIfMoved();
++
++#if BUILDFLAG(IS_ANDROID)
++  // Sends a focus notification when the focused element is no longer what
++  // the last one said about its editability. Called at the end of each main
++  // frame.
++  void SendFocusNotificationIfEditabilityChanged();
++#endif
++
+   gfx::Rect GetAbsoluteCaretBounds();
+ 
+   // Perform a hit test for a point relative to the root frame of the page.
+@@ -1428,6 +1465,28 @@ class CORE_EXPORT WebFrameWidgetImpl
+   WaitForPageScaleAnimationForTestingCallback
+       page_scale_animation_for_testing_callback_;
+ 
++  // GetFocusedEditableBounds() callbacks. New ones wait for the end of one
++  // main frame, which may have been requested before they arrived and so may
++  // carry older compositor state, and are answered at the end of the next.
++  Vector<GetFocusedEditableBoundsCallback>
++      new_focused_editable_bounds_callbacks_;
++  Vector<GetFocusedEditableBoundsCallback> focused_editable_bounds_callbacks_;
++
++  // What the last GetFocusedEditableBounds() reply described: the element,
++  // its caret, and where the embedder had put this frame.
++  // WaitForFocusedEditableMove() measures moves against it.
++  DOMNodeId reported_focused_editable_id_ = kInvalidDOMNodeId;
++  gfx::Rect reported_focused_editable_caret_;
++  gfx::Transform reported_main_frame_transform_;
++  WaitForFocusedEditableMoveCallback focused_editable_move_callback_;
++
++#if BUILDFLAG(IS_ANDROID)
++  // The element of the last focus notification sent from a frame of this
++  // widget, and whether it said the element is editable.
++  WeakMember<Element> focus_notification_element_;
++  bool focus_notification_was_editable_ = false;
++#endif
++
+   // This stores the last hidden page popup. If a GestureTap attempts to open
+   // the popup that is closed by its previous GestureTapDown, the popup remains
+   // closed.
 diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/renderer/core/page/page.cc
 --- a/third_party/blink/renderer/core/page/page.cc
 +++ b/third_party/blink/renderer/core/page/page.cc
-@@ -1285,6 +1285,31 @@ void Page::UpdateAcceleratedCompositingSettings() {
+@@ -1293,6 +1293,35 @@ void Page::UpdateAcceleratedCompositingSettings() {
    }
  }
  
@@ -2941,9 +3983,13 @@ diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/re
 +
 +  WebContentSettingsClient* settings = frame->GetContentSettingsClient();
 +  if (!settings) return true;
++  // A document that no navigation committed, such as the initial empty
++  // document of a new window or frame, has no content setting rules and gets
++  // the default. Its creator can write into it, so it is protected: only a
++  // rule turns the protection off.
 +  if (!settings->AllowContentSetting(
 +                       ContentSettingsType::PROTECTED_KEYBOARD_GEOMETRY,
-+                       /*default_value=*/false)) {
++                       /*default_value=*/true)) {
 +    return false;
 +  }
 +
@@ -2960,7 +4006,7 @@ diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/re
 diff --git a/third_party/blink/renderer/core/page/page.h b/third_party/blink/renderer/core/page/page.h
 --- a/third_party/blink/renderer/core/page/page.h
 +++ b/third_party/blink/renderer/core/page/page.h
-@@ -520,6 +520,8 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
+@@ -523,6 +523,8 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
      return *v8_compile_hints_consumer_;
    }
  
@@ -2972,17 +4018,66 @@ diff --git a/third_party/blink/renderer/core/page/page.h b/third_party/blink/ren
 diff --git a/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.cc b/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.cc
 --- a/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.cc
 +++ b/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.cc
-@@ -435,6 +435,15 @@ void FrameWidgetInputHandlerImpl::ScrollFocusedEditableNodeIntoView() {
+@@ -435,6 +435,64 @@ void FrameWidgetInputHandlerImpl::ScrollFocusedEditableNodeIntoView() {
        main_thread_frame_widget_input_handler_));
  }
  
-+void FrameWidgetInputHandlerImpl::UpdateFocusedElementBounds() {
++void FrameWidgetInputHandlerImpl::GetFocusedEditableBounds(
++    GetFocusedEditableBoundsCallback callback) {
++  // If the mojom channel is registered with compositor thread, we have to run
++  // the callback on compositor thread. Otherwise run it on main thread. Mojom
++  // requires the callback runs on the same thread.
++  if (ThreadedCompositingEnabled()) {
++    callback = base::BindOnce(
++        [](scoped_refptr<base::SingleThreadTaskRunner> callback_task_runner,
++           GetFocusedEditableBoundsCallback callback,
++           const gfx::Rect& editable_bounds, const gfx::Rect& caret_bounds,
++           int32_t editable_dom_node_id) {
++          callback_task_runner->PostTask(
++              FROM_HERE,
++              base::BindOnce(std::move(callback), editable_bounds, caret_bounds,
++                             editable_dom_node_id));
++        },
++        base::SingleThreadTaskRunner::GetCurrentDefault(), std::move(callback));
++  }
++
 +  RunOnMainThread(base::BindOnce(
-+      [](base::WeakPtr<mojom::blink::FrameWidgetInputHandler> handler) {
-+        if (handler)
-+          handler->UpdateFocusedElementBounds();
++      [](base::WeakPtr<mojom::blink::FrameWidgetInputHandler> handler,
++         GetFocusedEditableBoundsCallback callback) {
++        if (!handler) {
++          std::move(callback).Run(gfx::Rect(), gfx::Rect(), 0);
++          return;
++        }
++        handler->GetFocusedEditableBounds(std::move(callback));
 +      },
-+      main_thread_frame_widget_input_handler_));
++      main_thread_frame_widget_input_handler_, std::move(callback)));
++}
++
++void FrameWidgetInputHandlerImpl::WaitForFocusedEditableMove(
++    WaitForFocusedEditableMoveCallback callback) {
++  // If the mojom channel is registered with compositor thread, we have to run
++  // the callback on compositor thread. Otherwise run it on main thread. Mojom
++  // requires the callback runs on the same thread.
++  if (ThreadedCompositingEnabled()) {
++    callback = base::BindOnce(
++        [](scoped_refptr<base::SingleThreadTaskRunner> callback_task_runner,
++           WaitForFocusedEditableMoveCallback callback, bool moved) {
++          callback_task_runner->PostTask(
++              FROM_HERE, base::BindOnce(std::move(callback), moved));
++        },
++        base::SingleThreadTaskRunner::GetCurrentDefault(), std::move(callback));
++  }
++
++  RunOnMainThread(base::BindOnce(
++      [](base::WeakPtr<mojom::blink::FrameWidgetInputHandler> handler,
++         WaitForFocusedEditableMoveCallback callback) {
++        if (!handler) {
++          std::move(callback).Run(false);
++          return;
++        }
++        handler->WaitForFocusedEditableMove(std::move(callback));
++      },
++      main_thread_frame_widget_input_handler_, std::move(callback)));
 +}
 +
  void FrameWidgetInputHandlerImpl::WaitForPageScaleAnimationForTesting(
@@ -2991,11 +4086,14 @@ diff --git a/third_party/blink/renderer/platform/widget/input/frame_widget_input
 diff --git a/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.h b/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.h
 --- a/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.h
 +++ b/third_party/blink/renderer/platform/widget/input/frame_widget_input_handler_impl.h
-@@ -101,6 +101,7 @@ class PLATFORM_EXPORT FrameWidgetInputHandlerImpl
+@@ -101,6 +101,10 @@ class PLATFORM_EXPORT FrameWidgetInputHandlerImpl
        blink::mojom::SelectionMenuBehavior selection_menu_behavior) override;
    void MoveRangeSelectionExtent(const gfx::Point& extent) override;
    void ScrollFocusedEditableNodeIntoView() override;
-+  void UpdateFocusedElementBounds() override;
++  void GetFocusedEditableBounds(
++      GetFocusedEditableBoundsCallback callback) override;
++  void WaitForFocusedEditableMove(
++      WaitForFocusedEditableMoveCallback callback) override;
    void WaitForPageScaleAnimationForTesting(
        WaitForPageScaleAnimationForTestingCallback callback) override;
    void MoveCaret(const gfx::Point& point) override;
@@ -3025,7 +4123,7 @@ diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_prox
  
    const cc::ElementId latched_element_id =
        input_handler_->LatchedScrollerElementId();
-@@ -2031,15 +2040,28 @@ void InputHandlerProxy::HandleOverscroll(
+@@ -2038,15 +2047,28 @@ void InputHandlerProxy::HandleOverscroll(
      const cc::InputHandlerScrollResult& scroll_result,
      const blink::WebGestureDevice source_device) {
    DCHECK(client_);
@@ -3060,7 +4158,7 @@ diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_prox
 diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
 --- a/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
 +++ b/third_party/blink/renderer/platform/widget/input/input_handler_proxy.h
-@@ -431,6 +431,14 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
+@@ -435,6 +435,14 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
    // bundled in the event ack, saving an IPC.
    std::unique_ptr<DidOverscrollParams> current_overscroll_params_;
  
@@ -3078,7 +4176,7 @@ diff --git a/third_party/blink/renderer/platform/widget/input/input_handler_prox
 diff --git a/ui/android/event_forwarder.cc b/ui/android/event_forwarder.cc
 --- a/ui/android/event_forwarder.cc
 +++ b/ui/android/event_forwarder.cc
-@@ -346,6 +346,69 @@ void EventForwarder::ScrollBy(JNIEnv* env, float delta_x, float delta_y) {
+@@ -367,6 +367,69 @@ void EventForwarder::ScrollBy(float delta_x, float delta_y) {
    view_->ScrollBy(delta_x, delta_y);
  }
  
@@ -3087,7 +4185,7 @@ diff --git a/ui/android/event_forwarder.cc b/ui/android/event_forwarder.cc
 +                                           float x,
 +                                           float y,
 +                                           float initial_delta_y) {
-+  CancelFling(env, time_ms, /*prevent_boosting=*/true,
++  CancelFling(time_ms, /*prevent_boosting=*/true,
 +              /*is_touchpad_event=*/false);
 +  const float dip_scale = view_->GetDipScale();
 +  const gfx::PointF location(x / dip_scale, y / dip_scale);
@@ -3145,15 +4243,15 @@ diff --git a/ui/android/event_forwarder.cc b/ui/android/event_forwarder.cc
 +      /*prevent_boosting=*/true));
 +}
 +
- void EventForwarder::ScrollTo(JNIEnv* env, float x, float y) {
+ void EventForwarder::ScrollTo(float x, float y) {
    view_->ScrollTo(x, y);
  }
 diff --git a/ui/android/event_forwarder.h b/ui/android/event_forwarder.h
 --- a/ui/android/event_forwarder.h
 +++ b/ui/android/event_forwarder.h
-@@ -103,6 +103,24 @@ class UI_ANDROID_EXPORT EventForwarder {
+@@ -121,6 +121,24 @@ class UI_ANDROID_EXPORT EventForwarder {
  
-   void ScrollBy(JNIEnv* env, float delta_x, float delta_y);
+   void ScrollBy(float delta_x, float delta_y);
  
 +  void BeginCompositorScroll(JNIEnv* env,
 +                             int64_t time_ms,
@@ -3173,9 +4271,9 @@ diff --git a/ui/android/event_forwarder.h b/ui/android/event_forwarder.h
 +                           float y,
 +                           float velocity_y);
 +
-   void ScrollTo(JNIEnv* env, float x, float y);
+   void ScrollTo(float x, float y);
  
-   void DoubleTap(JNIEnv* env, int64_t time_ms, int32_t x, int32_t y);
+   void DoubleTap(int64_t time_ms, int32_t x, int32_t y);
 diff --git a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java b/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java
 --- a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java
 +++ b/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java
@@ -3205,7 +4303,7 @@ diff --git a/ui/android/java/src/org/chromium/ui/OverscrollRefreshHandler.java b
 diff --git a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java b/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
 --- a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
 +++ b/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
-@@ -1083,6 +1083,37 @@ public class EventForwarder {
+@@ -1182,6 +1182,37 @@ public class EventForwarder {
          EventForwarderJni.get().scrollBy(mNativeEventForwarder, dxPix, dyPix);
      }
  
@@ -3243,7 +4341,7 @@ diff --git a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java b/ui/a
      /**
       * @see View#scrollTo()
       */
-@@ -1256,6 +1287,23 @@ public class EventForwarder {
+@@ -1359,6 +1390,23 @@ public class EventForwarder {
  
          void scrollBy(long nativeEventForwarder, float deltaX, float deltaY);
  
@@ -3270,7 +4368,7 @@ diff --git a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java b/ui/a
 diff --git a/ui/android/overscroll_refresh.cc b/ui/android/overscroll_refresh.cc
 --- a/ui/android/overscroll_refresh.cc
 +++ b/ui/android/overscroll_refresh.cc
-@@ -227,6 +227,21 @@ void OverscrollRefresh::SetTouchpadOverscrollHistoryNavigation(bool enabled) {
+@@ -229,6 +229,21 @@ void OverscrollRefresh::SetTouchpadOverscrollHistoryNavigation(bool enabled) {
    touchpad_overscroll_history_navigation_enabled_ = enabled;
  }
  

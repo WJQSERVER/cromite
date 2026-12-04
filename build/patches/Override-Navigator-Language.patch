@@ -9,8 +9,8 @@ Original License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
  .../browser/language/AppLocaleUtils.java      | 22 ++++++++++++++++++-
- .../renderer_host/render_process_host_impl.cc |  6 ++++-
- 2 files changed, 26 insertions(+), 2 deletions(-)
+ .../renderer_host/render_process_host_impl.cc |  7 +++++-
+ 2 files changed, 27 insertions(+), 2 deletions(-)
 
 diff --git a/chrome/browser/language/android/java/src/org/chromium/chrome/browser/language/AppLocaleUtils.java b/chrome/browser/language/android/java/src/org/chromium/chrome/browser/language/AppLocaleUtils.java
 --- a/chrome/browser/language/android/java/src/org/chromium/chrome/browser/language/AppLocaleUtils.java
@@ -61,7 +61,7 @@ diff --git a/chrome/browser/language/android/java/src/org/chromium/chrome/browse
 diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
 --- a/content/browser/renderer_host/render_process_host_impl.cc
 +++ b/content/browser/renderer_host/render_process_host_impl.cc
-@@ -77,6 +77,7 @@
+@@ -78,6 +78,7 @@
  #include "components/input/features.h"
  #include "components/input/utils.h"
  #include "components/metrics/histogram_controller.h"
@@ -69,17 +69,17 @@ diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content
  #include "components/metrics/single_sample_metrics.h"
  #include "components/services/storage/privileged/mojom/indexed_db_control.mojom.h"
  #include "components/services/storage/public/cpp/buckets/bucket_id.h"
-@@ -3840,8 +3841,11 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
-   PropagateBrowserCommandLineToRenderer(browser_command_line, command_line);
- 
+@@ -3867,7 +3868,11 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
    // Pass on the browser locale.
--  const std::string locale =
-+  std::string locale =
+   const base::i18n::LanguageTag locale =
        GetContentClient()->browser()->GetApplicationLocale();
+-  command_line->AppendSwitchASCII(switches::kLang, locale.tag_string());
++  std::string lang(locale.tag_string());
 +  const std::string accept_langs = GetContentClient()->browser()->GetAcceptLangs(browser_context_);
 +  if (!accept_langs.empty())
-+    locale = language::GetFirstLanguage(accept_langs);
-   command_line->AppendSwitchASCII(switches::kLang, locale);
++    lang = language::GetFirstLanguage(accept_langs);
++  command_line->AppendSwitchASCII(switches::kLang, lang);
  
    // A non-empty RendererCmdPrefix implies that Zygote is disabled.
+   if (!base::CommandLine::ForCurrentProcess()
 --

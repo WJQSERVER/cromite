@@ -22,7 +22,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java b/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
 --- a/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
 +++ b/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
-@@ -1224,6 +1224,11 @@ public final class ProductionSupportedFlagList {
+@@ -1215,6 +1215,11 @@ public final class ProductionSupportedFlagList {
                  AwFeatures.WEBVIEW_VIZ_DIRECT_COMPOSITOR_THREAD_IPC_FRAME_SINK_MANAGER,
                  "Binds FrameSinkManager as a DirectReceiver, allowing FSM and all mojoms passed"
                          + " through it to receive IPCs directly."),

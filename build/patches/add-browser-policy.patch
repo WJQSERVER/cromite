@@ -128,7 +128,7 @@ diff --git a/chrome/browser/navigation_predictor/search_engine_preconnector.cc b
 diff --git a/chrome/browser/policy/chrome_browser_policy_connector.cc b/chrome/browser/policy/chrome_browser_policy_connector.cc
 --- a/chrome/browser/policy/chrome_browser_policy_connector.cc
 +++ b/chrome/browser/policy/chrome_browser_policy_connector.cc
-@@ -138,9 +138,6 @@ bool ChromeBrowserPolicyConnector::HasMachineLevelPolicies() {
+@@ -147,9 +147,6 @@ bool ChromeBrowserPolicyConnector::HasMachineLevelPolicies() {
      return true;
    }
  #endif  // !BUILDFLAG(IS_CHROMEOS)
@@ -141,7 +141,7 @@ diff --git a/chrome/browser/policy/chrome_browser_policy_connector.cc b/chrome/b
 diff --git a/chrome/browser/policy/configuration_policy_handler_list_factory.cc b/chrome/browser/policy/configuration_policy_handler_list_factory.cc
 --- a/chrome/browser/policy/configuration_policy_handler_list_factory.cc
 +++ b/chrome/browser/policy/configuration_policy_handler_list_factory.cc
-@@ -2618,9 +2618,9 @@ bool AreFuturePoliciesEnabledByDefault() {
+@@ -2607,9 +2607,9 @@ bool AreFuturePoliciesEnabledByDefault() {
    if (base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kTestType)) {
      return true;
    }
@@ -209,7 +209,7 @@ diff --git a/chrome/browser/signin/chrome_signin_client.cc b/chrome/browser/sign
  }
  
  PrefService* ChromeSigninClient::GetPrefs() {
-@@ -443,6 +445,9 @@ bool ChromeSigninClient::AreNetworkCallsDelayed() {
+@@ -442,6 +444,9 @@ bool ChromeSigninClient::AreNetworkCallsDelayed() {
  }
  
  void ChromeSigninClient::DelayNetworkCall(base::OnceClosure callback) {
@@ -238,7 +238,7 @@ diff --git a/chrome/browser/ui/webui/policy/policy_ui_handler.cc b/chrome/browse
  #include "components/policy/core/common/policy_scheduler.h"
  #include "components/policy/core/common/policy_types.h"
  #include "components/policy/core/common/policy_utils.h"
-@@ -272,6 +274,10 @@ void PolicyUIHandler::RegisterMessages() {
+@@ -273,6 +275,10 @@ void PolicyUIHandler::RegisterMessages() {
        "getPoliciesJson",
        base::BindRepeating(&PolicyUIHandler::HandleGetPoliciesJson,
                            base::Unretained(this)));
@@ -249,7 +249,7 @@ diff --git a/chrome/browser/ui/webui/policy/policy_ui_handler.cc b/chrome/browse
  #if !BUILDFLAG(IS_CHROMEOS)
    web_ui()->RegisterMessageCallback(
        "uploadReport", base::BindRepeating(&PolicyUIHandler::HandleUploadReport,
-@@ -554,9 +560,103 @@ void PolicyUIHandler::SendPolicies() {
+@@ -567,9 +573,103 @@ void PolicyUIHandler::SendPolicies() {
          "policies-updated",
          base::Value(
              policy_value_and_status_aggregator_->GetAggregatedPolicyNames()),
@@ -358,7 +358,7 @@ diff --git a/chrome/browser/ui/webui/policy/policy_ui_handler.cc b/chrome/browse
 diff --git a/chrome/browser/ui/webui/policy/policy_ui_handler.h b/chrome/browser/ui/webui/policy/policy_ui_handler.h
 --- a/chrome/browser/ui/webui/policy/policy_ui_handler.h
 +++ b/chrome/browser/ui/webui/policy/policy_ui_handler.h
-@@ -97,6 +97,8 @@ class PolicyUIHandler : public content::WebUIMessageHandler,
+@@ -102,6 +102,8 @@ class PolicyUIHandler : public content::WebUIMessageHandler,
    void SendInitialState(const base::ListValue& args = base::ListValue());
  
   private:
@@ -784,7 +784,7 @@ diff --git a/components/policy/resources/webui/policy_row.ts b/components/policy
 diff --git a/components/policy_strings.grdp b/components/policy_strings.grdp
 --- a/components/policy_strings.grdp
 +++ b/components/policy_strings.grdp
-@@ -711,8 +711,8 @@ Additional details:
+@@ -729,8 +729,8 @@ Additional details:
    <message name="IDS_POLICY_SOURCE_DEFAULT" desc="Indicates that a policy is set by default and can be overridden.">
      Default
    </message>

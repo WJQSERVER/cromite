@@ -19,9 +19,9 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../base/ImmutableFlagWithDefault.java        |  25 +++
  .../base/cached_flags/ValuesReturned.java     |   2 +-
  .../android/java_flag_generator/cpp_parser.py |   9 +-
- .../java_flag_generator.py                    |  30 ++-
- base/feature.h                                | 107 ++++++++++-
- base/feature_list.cc                          |  76 ++++++++
+ .../java_flag_generator.py                    |  33 +++-
+ base/feature.h                                |  86 +++++++++
+ base/feature_list.cc                          |  89 +++++++++
  base/feature_list.h                           |   5 +
  build/android/gyp/java_cpp_features.py        |  15 ++
  chrome/android/java/res/values/values.xml     |   3 +
@@ -49,7 +49,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../Add-cromite-flags-support.grdp            |   9 +
  .../placeholder.txt                           |   1 +
  chrome/browser/ui/ui_features.cc              |   1 +
- chrome/browser/unexpire_flags.cc              |  15 +-
+ chrome/browser/unexpire_flags.cc              |  19 +-
  chrome/common/chrome_features.cc              |   1 +
  .../browser_ui/accessibility/android/BUILD.gn |   1 +
  .../res/xml/accessibility_preferences.xml     |   3 +-
@@ -115,7 +115,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  third_party/blink/public/common/features.h    |   1 +
  ui/base/ui_base_features.cc                   |   1 +
  ui/base/ui_base_features.h                    |   1 +
- 102 files changed, 948 insertions(+), 40 deletions(-)
+ 102 files changed, 950 insertions(+), 37 deletions(-)
  create mode 100644 base/android/java/src/org/chromium/base/ImmutableFlagWithDefault.java
  create mode 100644 chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/cromite/include_all_directory.java
  create mode 100644 chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/cromite/java_template/CromiteCachedFlag.java.tmpl
@@ -162,16 +162,16 @@ diff --git a/base/BUILD.gn b/base/BUILD.gn
    sources = [
      "allocator/allocator_check.cc",
      "allocator/allocator_check.h",
-@@ -1145,7 +1147,7 @@ component("base") {
+@@ -1157,7 +1159,7 @@ component("base") {
      "//build/config/compiler:wglobal_constructors",
    ]
  
 -  deps = [
 +  deps += [
+     ":base64_rust_shim",
      ":check_version_internal",
-     ":simdutf_shim",
      "//base/allocator:buildflags",
-@@ -5422,6 +5424,7 @@ if (is_android) {
+@@ -5444,6 +5446,7 @@ if (is_android) {
        "android/java/src/org/chromium/base/Flag.java",
        "android/java/src/org/chromium/base/MutableBooleanParamWithSafeDefault.java",
        "android/java/src/org/chromium/base/MutableFlagWithSafeDefault.java",
@@ -182,7 +182,7 @@ diff --git a/base/BUILD.gn b/base/BUILD.gn
 diff --git a/base/android/feature_map.cc b/base/android/feature_map.cc
 --- a/base/android/feature_map.cc
 +++ b/base/android/feature_map.cc
-@@ -47,6 +47,11 @@ const Feature* FeatureMap::FindFeatureExposedToJava(
+@@ -120,6 +120,11 @@ const FeatureParam<std::string>* FeatureMap::FindStringParamExposedToJava(
  
  static bool JNI_FeatureMap_IsEnabled(int64_t jfeature_map,
                                       const std::string& feature_name) {
@@ -197,7 +197,7 @@ diff --git a/base/android/feature_map.cc b/base/android/feature_map.cc
 diff --git a/base/android/java/src/org/chromium/base/FeatureMap.java b/base/android/java/src/org/chromium/base/FeatureMap.java
 --- a/base/android/java/src/org/chromium/base/FeatureMap.java
 +++ b/base/android/java/src/org/chromium/base/FeatureMap.java
-@@ -383,6 +383,11 @@ public abstract class FeatureMap {
+@@ -467,6 +467,11 @@ public abstract class FeatureMap {
          return new MutableFlagWithSafeDefault(this, featureName, defaultValue);
      }
  
@@ -254,8 +254,8 @@ diff --git a/base/android/java/src/org/chromium/base/cached_flags/ValuesReturned
 diff --git a/base/android/java_flag_generator/cpp_parser.py b/base/android/java_flag_generator/cpp_parser.py
 --- a/base/android/java_flag_generator/cpp_parser.py
 +++ b/base/android/java_flag_generator/cpp_parser.py
-@@ -194,7 +194,10 @@ def _definition_from_macro(path: str, line: int, namespace: Tuple[str, ...],
-                            args: List[str]) -> models.FeatureDefinition:
+@@ -280,7 +280,10 @@ def _feature_definition_from_macro(
+ ) -> models.FeatureDefinition:
      derived = identifier[1:]
      where = f'{path}:{line}'
 -    if macro == 'BASE_FEATURE' or macro == 'BASE_RUNTIME_MUTABLE_FEATURE':
@@ -264,11 +264,11 @@ diff --git a/base/android/java_flag_generator/cpp_parser.py b/base/android/java_
 +    if macro in ('BASE_FEATURE', 'BASE_RUNTIME_MUTABLE_FEATURE',
 +                 'CROMITE_FEATURE', 'BASE_FEATURE_DISABLED_3_ARGS'):
          if len(args) == 2:
-             return models.FeatureDefinition(path, line, namespace, identifier,
-                                             macro, derived)
-@@ -243,6 +246,10 @@ def parse_definitions(path: str, text: str) -> List[models.FeatureDefinition]:
+             return models.FeatureDefinition(
+                 path, line, namespace, identifier, macro, derived
+@@ -386,6 +389,10 @@ def _macro_calls(
          macro = m.group(1)
-         if 'FEATURE' not in macro or 'DECLARE' in macro or 'PARAM' in macro:
+         if not accept(macro):
              continue
 +        # SET_CROMITE_FEATURE_* (base/feature.h) only override the default
 +        # state of a feature defined elsewhere.
@@ -280,7 +280,7 @@ diff --git a/base/android/java_flag_generator/cpp_parser.py b/base/android/java_
 diff --git a/base/android/java_flag_generator/java_flag_generator.py b/base/android/java_flag_generator/java_flag_generator.py
 --- a/base/android/java_flag_generator/java_flag_generator.py
 +++ b/base/android/java_flag_generator/java_flag_generator.py
-@@ -11,7 +11,9 @@ isEnabled() accessor. Feature names are read from the features' definitions
+@@ -15,7 +15,9 @@ names are read from their definitions (see README.md for more details).
  """
  
  import argparse
@@ -289,8 +289,8 @@ diff --git a/base/android/java_flag_generator/java_flag_generator.py b/base/andr
 +import re
  import sys
  import zipfile
- from typing import Dict, List, Optional
-@@ -33,14 +35,22 @@ import zip_helpers  # pylint: disable=wrong-import-position
+ from typing import Dict, List, Optional, Tuple
+@@ -38,18 +40,26 @@ import zip_helpers  # noqa: E402
  _SCRIPT_NAME = _SCRIPT_PATH.relative_to(_SRC_ROOT).as_posix()
  
  
@@ -302,42 +302,50 @@ diff --git a/base/android/java_flag_generator/java_flag_generator.py b/base/andr
 +
 +
  class _FileCache:
-     """Reads each file once, caches the content and the feature definitions in
-     each file, and remembers every path read (for the depfile).
+     """Reads and lexes each file once, caches the content and the feature and
+     param definitions in each file, and remembers every path read (for the
+     depfile).
      """
  
 -    def __init__(self):
 +    def __init__(self, root_gen_dir: str):
-         self._texts: Dict[str, str] = {}
-         self._definitions: Dict[str, List[models.FeatureDefinition]] = {}
+         self._files: Dict[str, Tuple[str, str, str]] = {}
+         self._feature_definitions: Dict[
+             str, List[models.FeatureDefinition]
+         ] = {}
+         self._param_definitions: Dict[str, List[models.ParamDefinition]] = {}
 +        self._root_gen_dir = root_gen_dir
  
-     def read(self, path: str) -> str:
-         if path not in self._texts:
-@@ -50,8 +60,20 @@ class _FileCache:
+     def read(self, path: str) -> Tuple[str, str, str]:
+         """Returns the text of a file, and its code and structure views (see
+@@ -74,10 +84,23 @@ class _FileCache:
  
-     def definitions(self, path: str) -> List[models.FeatureDefinition]:
-         if path not in self._definitions:
--            self._definitions[path] = cpp_parser.parse_definitions(
--                path, self.read(path))
-+            definitions = cpp_parser.parse_definitions(path, self.read(path))
+     def feature_definitions(self, path: str) -> List[models.FeatureDefinition]:
+         if path not in self._feature_definitions:
+-            _, code, structure = self.read(path)
+-            self._feature_definitions[path] = (
+-                cpp_parser.parse_feature_definitions(path, code, structure)
++            text, code, structure = self.read(path)
++            definitions = cpp_parser.parse_feature_definitions(
++                path, code, structure
+             )
 +            # Features defined in the cromite_flags .inc files it includes
 +            # count as defined in this file.
-+            for include in _CROMITE_INC_RE.findall(self.read(path)):
++            for include in _CROMITE_INC_RE.findall(text):
 +                # Relative to the file, $root_gen_dir or the build directory.
 +                for base in (os.path.dirname(path), self._root_gen_dir, ''):
 +                    inc = os.path.normpath(os.path.join(base, include))
 +                    if os.path.isfile(inc):
-+                        definitions = definitions + self.definitions(inc)
++                        definitions = definitions + self.feature_definitions(inc)
 +                        break
 +                else:
 +                    raise models.GeneratorError(
 +                        [f'{path}: error: Cannot find included {include}.'])
-+            self._definitions[path] = definitions
-         return self._definitions[path]
++            self._feature_definitions[path] = definitions
+         return self._feature_definitions[path]
  
-     @property
-@@ -155,7 +177,7 @@ def _parse_args(argv):
+     def param_definitions(self, path: str) -> List[models.ParamDefinition]:
+@@ -236,7 +259,7 @@ def _parse_args(argv):
  
  def main(argv):
      args = _parse_args(argv)
@@ -349,72 +357,17 @@ diff --git a/base/android/java_flag_generator/java_flag_generator.py b/base/andr
 diff --git a/base/feature.h b/base/feature.h
 --- a/base/feature.h
 +++ b/base/feature.h
-@@ -7,7 +7,9 @@
+@@ -6,7 +6,9 @@
+ #define BASE_FEATURE_H_
  
- #include <atomic>
  #include <cstdint>
 +#include <functional>
  #include <string_view>
 +#include <utility>
  
  #include "base/base_export.h"
- #include "base/compiler_specific.h"
-@@ -230,12 +232,16 @@ struct BASE_EXPORT LOGICALLY_CONST Feature {
-   constexpr Feature(const char* name,
-                     FeatureState default_state,
-                     bool is_runtime_mutable,
--                    internal::FeatureMacroHandshake handshake)
-+                    internal::FeatureMacroHandshake handshake,
-+                    bool cromite = false,
-+                    bool is_new_flag = false)
-       : Feature(name,
-                 default_state,
-                 is_runtime_mutable,
-                 handshake,
--                /*is_country_specific=*/false) {}
-+                /*is_country_specific=*/false,
-+                cromite,
-+                is_new_flag) {}
- 
-   // Non-copyable since:
-   // - there should be only one `Feature` instance per unique name.
-@@ -261,6 +267,9 @@ struct BASE_EXPORT LOGICALLY_CONST Feature {
-   // command line switch.
-   const FeatureState default_state;
- 
-+  const bool is_cromite = false;
-+  const bool is_new = false;
-+
-  protected:
-   // Base constructor that performs initialization and checks, with an option to
-   // bypass the country-specific state check for subclasses.
-@@ -268,9 +277,13 @@ struct BASE_EXPORT LOGICALLY_CONST Feature {
-                     FeatureState default_state,
-                     bool is_runtime_mutable,
-                     internal::FeatureMacroHandshake handshake,
--                    bool is_country_specific)
-+                    bool is_country_specific,
-+                    bool cromite,
-+                    bool is_new_flag)
-       : name(name),
-         default_state(default_state),
-+        is_cromite(cromite),
-+        is_new(is_new_flag),
-         cached_value(is_runtime_mutable ? kRuntimeMutabilityMask : 0) {
-     if (is_country_specific != IsCountrySpecificFeatureState(default_state)) {
-       LOG(FATAL) << "Pass a country-specific default state if and only if you "
-@@ -356,7 +369,9 @@ struct BASE_EXPORT LOGICALLY_CONST FeatureWithCountryRestriction
-                 feature_default_state,
-                 /*is_runtime_mutable=*/false,
-                 handshake,
--                /*is_country_specific=*/true),
-+                /*is_country_specific=*/true,
-+                /* cromite */ false,
-+                /* is_new_flag */ false),
-         countries(countries_list) {}
- 
-   FeatureWithCountryRestriction(const FeatureWithCountryRestriction&) = delete;
-@@ -371,4 +386,88 @@ struct BASE_EXPORT LOGICALLY_CONST FeatureWithCountryRestriction
+ #include "base/containers/span.h"
+@@ -343,4 +345,88 @@ struct BASE_EXPORT FeatureWithCountryRestriction : public Feature {
  
  }  // namespace base
  
@@ -429,18 +382,18 @@ diff --git a/base/feature.h b/base/feature.h
 +      std::pair<std::reference_wrapper<const Feature>, FeatureState>;
 +
 +  FeatureDefaultStateOverrider(
-+      const Feature& feature, FeatureState state);
++      const Feature& feature, FeatureState state, bool is_cromite = false);
 +};
 +
 +}  // namespace internal
 +}  // namespace base
 +
 +#define CROMITE_FEATURE(feature, name, default_state) \
-+  constinit const base::Feature feature(name, default_state, false, base::internal::FeatureMacroHandshake::kSecret, true, true); \
++  BASE_FEATURE(feature, name, default_state); \
 +  _Pragma("clang diagnostic push")                              \
 +  _Pragma("clang diagnostic ignored \"-Wglobal-constructors\"") \
 +  static const ::base::internal::FeatureDefaultStateOverrider   \
-+      g_feature_default_state_overrider_ ##feature {feature, default_state}; \
++      g_feature_default_state_overrider_ ##feature {feature, default_state, /*is_cromite=*/true}; \
 +  _Pragma("clang diagnostic pop")                               \
 +  static_assert(true, "") /* for a semicolon requirement */
 +
@@ -506,14 +459,21 @@ diff --git a/base/feature.h b/base/feature.h
 diff --git a/base/feature_list.cc b/base/feature_list.cc
 --- a/base/feature_list.cc
 +++ b/base/feature_list.cc
-@@ -45,6 +45,31 @@
+@@ -46,6 +46,44 @@
  
  namespace base {
  
 +namespace internal {
 +
++// The state a Cromite macro sets, and whether CROMITE_FEATURE defined the
++// feature (base::Feature itself only holds a name and a state pointer).
++struct DefaultStateOverride {
++  FeatureState state;
++  bool is_cromite;
++};
++
 +using DefaultStateOverrides =
-+    flat_map<const Feature*, FeatureState>;
++    flat_map<const Feature*, DefaultStateOverride>;
 +
 +constexpr size_t kDefaultStateOverridesReserve = 64 * 4;
 +
@@ -528,9 +488,15 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
 +}
 +
 +FeatureDefaultStateOverrider::FeatureDefaultStateOverrider(
-+    const Feature& feature, FeatureState state) {
++    const Feature& feature, FeatureState state, bool is_cromite) {
 +  auto& default_state_overrides = GetListOfNewFeatureState();
-+  default_state_overrides.insert({&feature, state});
++  auto [it, inserted] =
++      default_state_overrides.insert({&feature, {state, is_cromite}});
++  // Registration order is not fixed: the first state wins, but a later
++  // CROMITE_FEATURE registration still marks the feature as a Cromite flag.
++  if (!inserted) {
++    it->second.is_cromite |= is_cromite;
++  }
 +}
 +
 +} // namespace internal
@@ -538,7 +504,7 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
  namespace {
  
  // Pointer to the FeatureList instance singleton that was set via
-@@ -879,6 +904,46 @@ bool FeatureList::IsEnabled(const Feature& feature) {
+@@ -877,6 +915,46 @@ bool FeatureList::IsEnabled(const Feature& feature) {
    return g_feature_list_instance->IsFeatureEnabled(feature);
  }
  
@@ -555,7 +521,7 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
 +// static
 +const base::Feature* FeatureList::GetCromiteFlag(const std::string& feature_name) {
 +  for(auto const& [key, value]: internal::GetListOfNewFeatureState()) {
-+    if (key->name == feature_name && key->is_cromite) {
++    if (key->name == feature_name && value.is_cromite) {
 +      return key;
 +    }
 +  }
@@ -565,7 +531,7 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
 +// static
 +bool FeatureList::IsCromiteFlag(const std::string& feature_name) {
 +  for(auto const& [key, value]: internal::GetListOfNewFeatureState()) {
-+    if (key->name == feature_name && key->is_cromite) {
++    if (key->name == feature_name && value.is_cromite) {
 +      return true;
 +    }
 +  }
@@ -576,7 +542,7 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
 +bool FeatureList::GetCromiteChange(const Feature& feature) {
 +  for(auto const& [key, value]: internal::GetListOfNewFeatureState()) {
 +    if (key->name == feature.name) {
-+      return value == base::FEATURE_ENABLED_BY_DEFAULT;
++      return value.state == base::FEATURE_ENABLED_BY_DEFAULT;
 +    }
 +  }
 +  NOTREACHED();
@@ -585,7 +551,7 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
  // static
  bool FeatureList::IsValidFeatureOrFieldTrialName(std::string_view name) {
    return IsStringASCII(name) && name.find_first_of(",<*") == std::string::npos;
-@@ -1182,6 +1247,17 @@ void FeatureList::RegisterFeatureAccess(
+@@ -1182,6 +1260,17 @@ void FeatureList::RegisterFeatureAccess(
  
  void FeatureList::FinalizeInitialization() {
    DCHECK(!initialized_);
@@ -593,9 +559,9 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
 +  for(auto const& [key, value]: internal::GetListOfNewFeatureState()) {
 +    // LOG(INFO) << "---key " << key->name
 +    //           << " "
-+    //           << (value == base::FEATURE_ENABLED_BY_DEFAULT ? "1" : "0");
++    //           << (value.state == base::FEATURE_ENABLED_BY_DEFAULT ? "1" : "0");
 +    RegisterOverride(key->name,
-+        value == base::FEATURE_ENABLED_BY_DEFAULT
++        value.state == base::FEATURE_ENABLED_BY_DEFAULT
 +          ? OverrideState::OVERRIDE_ENABLE_FEATURE
 +          : OverrideState::OVERRIDE_DISABLE_FEATURE,
 +        /* field_trial = */ nullptr);
@@ -606,7 +572,7 @@ diff --git a/base/feature_list.cc b/base/feature_list.cc
 diff --git a/base/feature_list.h b/base/feature_list.h
 --- a/base/feature_list.h
 +++ b/base/feature_list.h
-@@ -517,6 +517,11 @@ class BASE_EXPORT FeatureList {
+@@ -519,6 +519,11 @@ class BASE_EXPORT FeatureList {
    // BASE_FEATURE are effectively constants, and can be queried from any thread.
    static bool IsEnabled(const Feature& feature);
  
@@ -693,7 +659,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/appearance/settings/AppearanceSettingsFragment.java
-@@ -75,7 +75,8 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
+@@ -82,7 +82,8 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
      private @Nullable OnSharedPreferenceChangeListener mTabPositionListener;
  
      @Override
@@ -869,7 +835,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsPageFragmentDelegateImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsPageFragmentDelegateImpl.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsPageFragmentDelegateImpl.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/SettingsPageFragmentDelegateImpl.java
-@@ -269,7 +269,8 @@ public class SettingsPageFragmentDelegateImpl
+@@ -265,7 +265,8 @@ public class SettingsPageFragmentDelegateImpl
                          snackbarSupplier,
                          bottomSheetSupplier,
                          mModalDialogSupplier,
@@ -904,7 +870,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tracing/setting
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -433,6 +433,10 @@ using flags_ui::kOsLinux;
+@@ -436,6 +436,10 @@ using flags_ui::kOsLinux;
  using flags_ui::kOsMac;
  using flags_ui::kOsWin;
  
@@ -915,7 +881,7 @@ diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
  namespace about_flags {
  
  namespace {
-@@ -5175,6 +5179,9 @@ const FeatureEntry::FeatureVariation kToolbarGlowUpVariations[] = {
+@@ -5108,6 +5112,9 @@ const FeatureEntry::FeatureVariation kToolbarGlowUpVariations[] = {
      {"no reload, back, or forward animations",
       kToolbarGlowUpNoReloadBackForward, nullptr}};
  
@@ -925,7 +891,7 @@ diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
  #if !BUILDFLAG(IS_ANDROID)
  const FeatureEntry::FeatureParam kDictationEvalModeParam[] = {
      {"eval_mode", "true"}};
-@@ -5397,6 +5404,9 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
+@@ -5329,6 +5336,9 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
  const FeatureEntry kFeatureEntries[] = {
  // Include generated flags for flag unexpiry; see //docs/flag_expiry.md and
  // //tools/flags/generate_unexpire_flags.py.
@@ -938,7 +904,7 @@ diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 diff --git a/chrome/browser/browser_features.cc b/chrome/browser/browser_features.cc
 --- a/chrome/browser/browser_features.cc
 +++ b/chrome/browser/browser_features.cc
-@@ -245,4 +245,5 @@ const base::FeatureParam<base::TimeDelta>
+@@ -212,4 +212,5 @@ const base::FeatureParam<base::TimeDelta>
  // show both in Chrome Tabs and Windows.
  BASE_FEATURE(kRemovalOfIWAsFromTabCapture, base::FEATURE_ENABLED_BY_DEFAULT);
  
@@ -947,7 +913,7 @@ diff --git a/chrome/browser/browser_features.cc b/chrome/browser/browser_feature
 diff --git a/chrome/browser/browser_features.h b/chrome/browser/browser_features.h
 --- a/chrome/browser/browser_features.h
 +++ b/chrome/browser/browser_features.h
-@@ -118,6 +118,7 @@ BASE_DECLARE_FEATURE(kRemovalOfIWAsFromTabCapture);
+@@ -114,6 +114,7 @@ BASE_DECLARE_FEATURE(kRemovalOfIWAsFromTabCapture);
  // module, e.g.
  // //chrome/browser/<foo_module>/features.h
  //
@@ -1001,7 +967,7 @@ diff --git a/chrome/browser/flags/BUILD.gn b/chrome/browser/flags/BUILD.gn
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -1019,6 +1019,7 @@ BASE_FEATURE(kXplatSyncedSetupThemes, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -1104,6 +1104,7 @@ BASE_FEATURE_PARAM(int,
  
  // clang-format on
  
@@ -1012,7 +978,7 @@ diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browse
 diff --git a/chrome/browser/flags/android/chrome_feature_list.h b/chrome/browser/flags/android/chrome_feature_list.h
 --- a/chrome/browser/flags/android/chrome_feature_list.h
 +++ b/chrome/browser/flags/android/chrome_feature_list.h
-@@ -544,6 +544,7 @@ inline constexpr base::FeatureParam<bool>
+@@ -588,6 +588,7 @@ inline constexpr base::FeatureParam<bool>
                                             "observation_only",
                                             /*default_value=*/false);
  
@@ -1034,7 +1000,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
  import java.util.List;
  import java.util.Map;
  
-@@ -1470,7 +1474,7 @@ public abstract class ChromeFeatureList {
+@@ -1551,7 +1555,7 @@ public abstract class ChromeFeatureList {
              newCachedFlag(WEB_UI_ANDROID_THEMING, BuildConfig.IS_DESKTOP_ANDROID);
      // keep-sorted end
  
@@ -1043,7 +1009,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
              List.of(
                      // keep-sorted start
                      sAccountPickerDialog,
-@@ -1676,6 +1680,14 @@ public abstract class ChromeFeatureList {
+@@ -1759,6 +1763,14 @@ public abstract class ChromeFeatureList {
                      // keep-sorted end
                      );
  
@@ -1223,7 +1189,7 @@ new file mode 100644
 diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
 --- a/chrome/browser/ui/ui_features.cc
 +++ b/chrome/browser/ui/ui_features.cc
-@@ -606,4 +606,5 @@ BASE_FEATURE(kOSCryptAsyncAvailabilityInfoBar,
+@@ -648,4 +648,5 @@ BASE_FEATURE(kOSCryptAsyncAvailabilityInfoBar,
  BASE_FEATURE(kDeferLayoutDuringBrowserStartup,
               base::FEATURE_DISABLED_BY_DEFAULT);
  
@@ -1240,7 +1206,7 @@ diff --git a/chrome/browser/unexpire_flags.cc b/chrome/browser/unexpire_flags.cc
  #include "chrome/browser/expired_flags_list.h"
  #include "chrome/browser/unexpire_flags_gen.h"
  #include "chrome/common/chrome_version.h"
-@@ -116,7 +117,19 @@ bool IsFlagExpired(const flags_ui::FlagsStorage* storage,
+@@ -116,7 +117,23 @@ bool IsFlagExpired(const flags_ui::FlagsStorage* storage,
  
    // Otherwise, the flag is expired if its expiration mstone is less than the
    // mstone of this copy of Chromium.
@@ -1249,8 +1215,12 @@ diff --git a/chrome/browser/unexpire_flags.cc b/chrome/browser/unexpire_flags.cc
 +    if (const flags_ui::FeatureEntry* entry =
 +          about_flags::GetCurrentFlagsState()->FindFeatureEntryByName(
 +            internal_name)) {
-+      if (const base::Feature* feature = entry->feature.feature) {
-+        if (feature->is_cromite) {
++      const bool is_feature_entry =
++          entry->type == flags_ui::FeatureEntry::FEATURE_VALUE ||
++          entry->type == flags_ui::FeatureEntry::FEATURE_WITH_PARAMS_VALUE;
++      if (const base::Feature* feature =
++              is_feature_entry ? entry->feature.feature : nullptr) {
++        if (base::FeatureList::IsCromiteFlag(feature->name)) {
 +          return false;
 +        }
 +      }
@@ -1264,7 +1234,7 @@ diff --git a/chrome/browser/unexpire_flags.cc b/chrome/browser/unexpire_flags.cc
 diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
 --- a/chrome/common/chrome_features.cc
 +++ b/chrome/common/chrome_features.cc
-@@ -2178,4 +2178,5 @@ BASE_FEATURE(kRelaunchWaitForParentProcess, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -2202,4 +2202,5 @@ BASE_FEATURE(kRelaunchWaitForParentProcess, base::FEATURE_DISABLED_BY_DEFAULT);
  BASE_FEATURE(kRecordTabWindowDiffOnRestart, base::FEATURE_ENABLED_BY_DEFAULT);
  #endif  // BUILDFLAG(IS_ANDROID)
  
@@ -1415,9 +1385,9 @@ diff --git a/components/components_strings.grd b/components/components_strings.g
 diff --git a/components/content_settings/core/common/features.cc b/components/content_settings/core/common/features.cc
 --- a/components/content_settings/core/common/features.cc
 +++ b/components/content_settings/core/common/features.cc
-@@ -50,5 +50,6 @@ BASE_FEATURE(kApproximateGeolocationPermission,
- BASE_FEATURE(kLeftHandSideSensorActivityIndicators,
-              base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -53,5 +53,6 @@ BASE_FEATURE(kLeftHandSideSensorActivityIndicators,
+ BASE_FEATURE(kBlockV8OptimizerOnUnfamiliarSites,
+              base::FEATURE_ENABLED_BY_DEFAULT);
  
 +#include "cromite_flags/components_content_settings_core_common_features_cc.inc"
  }  // namespace features
@@ -1451,7 +1421,7 @@ diff --git a/components/offline_pages/core/offline_page_feature.h b/components/o
 diff --git a/components/password_manager/core/browser/features/password_features.cc b/components/password_manager/core/browser/features/password_features.cc
 --- a/components/password_manager/core/browser/features/password_features.cc
 +++ b/components/password_manager/core/browser/features/password_features.cc
-@@ -219,4 +219,5 @@ BASE_FEATURE(kUnifiedPasswordLeakDialog, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -232,4 +232,5 @@ BASE_FEATURE(kUnifiedPasswordLeakDialog, base::FEATURE_ENABLED_BY_DEFAULT);
  
  BASE_FEATURE(kUseProcessBoundPasswordString, base::FEATURE_DISABLED_BY_DEFAULT);
  
@@ -1548,15 +1518,15 @@ diff --git a/components/webui/flags/flags_state.cc b/components/webui/flags/flag
 +        data.Set("default_value",
 +          is_enabled ? "enabled" : "disabled");
 +      } else {
-+        bool is_enabled = entry.feature.feature->default_state == base::FEATURE_ENABLED_BY_DEFAULT;
++        bool is_enabled = entry.feature.feature->GetDefaultState() == base::FEATURE_ENABLED_BY_DEFAULT;
 +        data.Set("default_value", is_enabled
 +            ? "enabled" : "disabled");
 +        if (is_enabled)
 +          data.Set("is_default_value_on", true);
 +      }
-+      if (entry.feature.feature->is_cromite)
++      if (base::FeatureList::IsCromiteFlag(entry.feature.feature->name))
 +        data.Set("is_cromite", true);
-+      if (entry.feature.feature->is_new)
++      if (base::FeatureList::IsCromiteFlag(entry.feature.feature->name))
 +        data.Set("is_new", true);
 +    }
 +
@@ -1901,7 +1871,7 @@ diff --git a/components/webui/version/version_handler_helper.cc b/components/web
 diff --git a/content/common/features.cc b/content/common/features.cc
 --- a/content/common/features.cc
 +++ b/content/common/features.cc
-@@ -931,4 +931,5 @@ bool IsEnforceSameDocumentOriginInvariantsEnabled() {
+@@ -963,4 +963,5 @@ bool IsEnforceSameDocumentOriginInvariantsEnabled() {
               blink::features::kTreatMhtmlInitialDocumentLoadsAsCrossDocument);
  }
  
@@ -1910,7 +1880,7 @@ diff --git a/content/common/features.cc b/content/common/features.cc
 diff --git a/content/public/common/content_features.cc b/content/public/common/content_features.cc
 --- a/content/public/common/content_features.cc
 +++ b/content/public/common/content_features.cc
-@@ -1689,4 +1689,5 @@ bool IsFluidResizeEnabled() {
+@@ -1721,4 +1721,5 @@ bool IsFluidResizeEnabled() {
  }
  #endif
  
@@ -1919,7 +1889,7 @@ diff --git a/content/public/common/content_features.cc b/content/public/common/c
 diff --git a/content/public/common/content_features.h b/content/public/common/content_features.h
 --- a/content/public/common/content_features.h
 +++ b/content/public/common/content_features.h
-@@ -495,6 +495,7 @@ CONTENT_EXPORT bool IsPushSubscriptionChangeEventEnabled();
+@@ -500,6 +500,7 @@ CONTENT_EXPORT bool IsPushSubscriptionChangeEventEnabled();
  CONTENT_EXPORT bool IsFluidResizeEnabled();
  #endif
  
@@ -2265,7 +2235,7 @@ new file mode 100755
 diff --git a/media/base/media_switches.cc b/media/base/media_switches.cc
 --- a/media/base/media_switches.cc
 +++ b/media/base/media_switches.cc
-@@ -2082,4 +2082,5 @@ bool IsMacAVFoundationPlaybackSupported(const AudioParameters& params) {
+@@ -2071,4 +2071,5 @@ bool IsMacAVFoundationPlaybackSupported(const AudioParameters& params) {
    return false;
  }
  
@@ -2274,7 +2244,7 @@ diff --git a/media/base/media_switches.cc b/media/base/media_switches.cc
 diff --git a/media/base/media_switches.h b/media/base/media_switches.h
 --- a/media/base/media_switches.h
 +++ b/media/base/media_switches.h
-@@ -643,5 +643,6 @@ MEDIA_EXPORT base::TimeDelta GetAecAddedDelay();
+@@ -635,5 +635,6 @@ MEDIA_EXPORT base::TimeDelta GetAecAddedDelay();
  MEDIA_EXPORT int GetAecDelayNumFilters();
  #endif  // BUILDFLAG(SYSTEM_LOOPBACK_AS_AEC_REFERENCE)
  }  // namespace media
@@ -2284,9 +2254,9 @@ diff --git a/media/base/media_switches.h b/media/base/media_switches.h
 diff --git a/net/base/features.cc b/net/base/features.cc
 --- a/net/base/features.cc
 +++ b/net/base/features.cc
-@@ -1144,5 +1144,6 @@ BASE_FEATURE(kCookieMonsterPerKeyDelete, base::FEATURE_DISABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kHttpChunkedDecoderInRust, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -1180,5 +1180,6 @@ BASE_FEATURE(kPostHandshakeIpPoolingAllEndpoints,
+ BASE_FEATURE(kProactiveIpPoolingForInFlightJobs,
+              base::FEATURE_DISABLED_BY_DEFAULT);
  
 +#include "cromite_flags/net_base_features_cc.inc"
  }  // namespace net::features
@@ -2294,9 +2264,9 @@ diff --git a/net/base/features.cc b/net/base/features.cc
 diff --git a/net/base/features.h b/net/base/features.h
 --- a/net/base/features.h
 +++ b/net/base/features.h
-@@ -1113,6 +1113,7 @@ NET_EXPORT BASE_DECLARE_FEATURE(kCookieMonsterPerKeyDelete);
- // Enables the Rust implementation of the HTTP chunked decoder, called via FFI.
- NET_EXPORT BASE_DECLARE_FEATURE(kHttpChunkedDecoderInRust);
+@@ -1173,6 +1173,7 @@ NET_EXPORT BASE_DECLARE_FEATURE(kPostHandshakeIpPoolingAllEndpoints);
+ // resolved IP endpoints.
+ NET_EXPORT BASE_DECLARE_FEATURE(kProactiveIpPoolingForInFlightJobs);
  
 +#include "cromite_flags/net_base_features_h.inc"
  }  // namespace net::features
@@ -2305,18 +2275,18 @@ diff --git a/net/base/features.h b/net/base/features.h
 diff --git a/services/network/public/cpp/features.cc b/services/network/public/cpp/features.cc
 --- a/services/network/public/cpp/features.cc
 +++ b/services/network/public/cpp/features.cc
-@@ -565,4 +565,5 @@ BASE_FEATURE(kForwardProxyAuthWithoutPrompt, base::FEATURE_ENABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kPrewarmCryptbase, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -570,4 +570,5 @@ BASE_FEATURE_PARAM(std::string,
+                    /*name=*/"rules",
+                    /*default_value=*/"");
  
 +#include "cromite_flags/services_network_public_cpp_features_cc.inc"
  }  // namespace network::features
 diff --git a/services/network/public/cpp/features.h b/services/network/public/cpp/features.h
 --- a/services/network/public/cpp/features.h
 +++ b/services/network/public/cpp/features.h
-@@ -419,6 +419,7 @@ BASE_DECLARE_FEATURE(kForwardProxyAuthWithoutPrompt);
+@@ -436,6 +436,7 @@ BASE_DECLARE_FEATURE(kDnsHostMappingExperiment);
  COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
- BASE_DECLARE_FEATURE(kPrewarmCryptbase);
+ BASE_DECLARE_FEATURE_PARAM(std::string, kDnsHostMappingExperimentRules);
  
 +#include "cromite_flags/services_network_public_cpp_features_h.inc"
  }  // namespace network::features
@@ -2325,7 +2295,7 @@ diff --git a/services/network/public/cpp/features.h b/services/network/public/cp
 diff --git a/third_party/blink/common/features.cc b/third_party/blink/common/features.cc
 --- a/third_party/blink/common/features.cc
 +++ b/third_party/blink/common/features.cc
-@@ -2576,4 +2576,5 @@ bool IsXrDevice() {
+@@ -2595,4 +2595,5 @@ bool IsXrDevice() {
  //
  // DO NOT ADD NEW FEATURES HERE.
  
@@ -2334,7 +2304,7 @@ diff --git a/third_party/blink/common/features.cc b/third_party/blink/common/fea
 diff --git a/third_party/blink/public/common/features.h b/third_party/blink/public/common/features.h
 --- a/third_party/blink/public/common/features.h
 +++ b/third_party/blink/public/common/features.h
-@@ -1926,6 +1926,7 @@ BLINK_COMMON_EXPORT bool IsXrDevice();
+@@ -1942,6 +1942,7 @@ BLINK_COMMON_EXPORT bool IsXrDevice();
  //
  // DO NOT ADD NEW FEATURES HERE.
  
@@ -2345,8 +2315,8 @@ diff --git a/third_party/blink/public/common/features.h b/third_party/blink/publ
 diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
 --- a/ui/base/ui_base_features.cc
 +++ b/ui/base/ui_base_features.cc
-@@ -548,4 +548,5 @@ bool IsColorIdCssStyleSheetOptimizationEnabled() {
-   return base::FeatureList::IsEnabled(kColorIdCssStyleSheetOptimization);
+@@ -566,4 +566,5 @@ bool IsThemeChangeOptimizationV2Enabled() {
+   return base::FeatureList::IsEnabled(kThemeChangeOptimizationV2);
  }
  
 +#include "cromite_flags/ui_base_features_cc.inc"
@@ -2354,9 +2324,9 @@ diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
 diff --git a/ui/base/ui_base_features.h b/ui/base/ui_base_features.h
 --- a/ui/base/ui_base_features.h
 +++ b/ui/base/ui_base_features.h
-@@ -383,6 +383,7 @@ bool IsWebUIRoundedIconsEnabled();
+@@ -391,6 +391,7 @@ bool IsColorIdCssStyleSheetOptimizationEnabled();
  COMPONENT_EXPORT(UI_BASE_FEATURES)
- bool IsColorIdCssStyleSheetOptimizationEnabled();
+ bool IsThemeChangeOptimizationV2Enabled();
  
 +#include "cromite_flags/ui_base_features_h.inc"
  }  // namespace features

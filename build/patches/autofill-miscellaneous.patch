@@ -28,7 +28,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/browser/password_manager/chrome_password_manager_client.cc b/chrome/browser/password_manager/chrome_password_manager_client.cc
 --- a/chrome/browser/password_manager/chrome_password_manager_client.cc
 +++ b/chrome/browser/password_manager/chrome_password_manager_client.cc
-@@ -1159,10 +1159,6 @@ ChromePasswordManagerClient::GetHttpAuthManager() {
+@@ -1167,10 +1167,6 @@ ChromePasswordManagerClient::GetHttpAuthManager() {
  
  autofill::AutofillCrowdsourcingManager*
  ChromePasswordManagerClient::GetAutofillCrowdsourcingManager() {
@@ -42,7 +42,7 @@ diff --git a/chrome/browser/password_manager/chrome_password_manager_client.cc b
 diff --git a/chrome/browser/ui/autofill/chrome_autofill_client.cc b/chrome/browser/ui/autofill/chrome_autofill_client.cc
 --- a/chrome/browser/ui/autofill/chrome_autofill_client.cc
 +++ b/chrome/browser/ui/autofill/chrome_autofill_client.cc
-@@ -448,15 +448,6 @@ ChromeAutofillClient::GetURLLoaderFactory() {
+@@ -466,15 +466,6 @@ ChromeAutofillClient::GetURLLoaderFactory() {
        ->GetURLLoaderFactoryForBrowserProcess();
  }
  
@@ -61,7 +61,7 @@ diff --git a/chrome/browser/ui/autofill/chrome_autofill_client.cc b/chrome/brows
 diff --git a/chrome/browser/ui/autofill/chrome_autofill_client.h b/chrome/browser/ui/autofill/chrome_autofill_client.h
 --- a/chrome/browser/ui/autofill/chrome_autofill_client.h
 +++ b/chrome/browser/ui/autofill/chrome_autofill_client.h
-@@ -147,7 +147,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
+@@ -154,7 +154,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
    const subscription_eligibility::SubscriptionEligibilityService*
    GetSubscriptionEligibilityService() const final;
    scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory() final;
@@ -104,7 +104,7 @@ diff --git a/components/android_autofill/browser/android_autofill_client.h b/com
 diff --git a/components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.cc b/components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.cc
 --- a/components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.cc
 +++ b/components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.cc
-@@ -517,33 +517,6 @@ std::optional<std::string> GetUploadPayloadForApi(
+@@ -519,33 +519,6 @@ std::optional<std::string> GetUploadPayloadForApi(
    return std::move(payload);
  }
  
@@ -138,7 +138,7 @@ diff --git a/components/autofill/core/browser/crowdsourcing/autofill_crowdsourci
  // Gets HTTP body payload for API POST request.
  std::optional<std::string> GetAPIBodyPayload(std::string payload,
                                               CrowdsourcingRequestType type) {
-@@ -575,15 +548,7 @@ std::optional<std::string> GetAPIQueryPayload(
+@@ -577,15 +550,7 @@ std::optional<std::string> GetAPIQueryPayload(
  }
  
  std::string GetAPIKeyForUrl(version_info::Channel channel) {
@@ -155,7 +155,7 @@ diff --git a/components/autofill/core/browser/crowdsourcing/autofill_crowdsourci
  }
  
  std::optional<std::vector<variations::VariationID>>& GetActiveExperiments() {
-@@ -909,31 +874,13 @@ size_t AutofillCrowdsourcingManager::GetPayloadLength(
+@@ -911,31 +876,13 @@ size_t AutofillCrowdsourcingManager::GetPayloadLength(
  
  std::tuple<GURL, std::string> AutofillCrowdsourcingManager::GetRequestURLAndMethod(
      const FormRequestData& request_data) const {
@@ -219,7 +219,7 @@ diff --git a/components/autofill/core/browser/crowdsourcing/votes_uploader.cc b/
 diff --git a/components/autofill/core/browser/foundations/autofill_client.h b/components/autofill/core/browser/foundations/autofill_client.h
 --- a/components/autofill/core/browser/foundations/autofill_client.h
 +++ b/components/autofill/core/browser/foundations/autofill_client.h
-@@ -410,10 +410,6 @@ class AutofillClient {
+@@ -412,10 +412,6 @@ class AutofillClient {
    // Returns the VotesUploader.
    virtual VotesUploader& GetVotesUploader() = 0;
  
@@ -233,7 +233,7 @@ diff --git a/components/autofill/core/browser/foundations/autofill_client.h b/co
 diff --git a/components/autofill/core/browser/foundations/autofill_manager.cc b/components/autofill/core/browser/foundations/autofill_manager.cc
 --- a/components/autofill/core/browser/foundations/autofill_manager.cc
 +++ b/components/autofill/core/browser/foundations/autofill_manager.cc
-@@ -348,12 +348,6 @@ void AutofillManager::QueryServerPredictions(
+@@ -341,12 +341,6 @@ void AutofillManager::QueryServerPredictions(
    // StartQueryRequest() expects to include the queried forms. This would allow
    // StartQueryRequest() to provide the queried forms to the callback
    // automatically, instead of passing them in separately here.

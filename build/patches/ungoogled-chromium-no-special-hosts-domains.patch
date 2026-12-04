@@ -59,6 +59,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  components/google/core/common/google_util.cc  | 346 +-----------------
  components/google/core/common/google_util.h   |  15 +-
  .../omnibox/OmniboxCapabilities.java          |   2 +-
+ components/omnibox/common/omnibox_features.cc |   1 +
  .../browser/page_load_metrics_util.cc         |   3 +-
  .../google/browser/google_url_util.cc         |   1 +
  .../search_engines/search_engine_utils.cc     |   1 +
@@ -71,7 +72,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  ...gled-chromium-no-special-hosts-domains.inc |   1 +
  net/base/url_util.cc                          |  25 +-
  services/network/network_context.cc           |   2 +-
- 64 files changed, 66 insertions(+), 888 deletions(-)
+ 65 files changed, 67 insertions(+), 888 deletions(-)
  create mode 100644 cromite_flags/content/public/common/content_features_cc/ungoogled-chromium-no-special-hosts-domains.inc
 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/WebSearchDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/WebSearchDelegate.java
@@ -111,22 +112,22 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/autofill/settin
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1130,7 +1130,6 @@ source_set("core") {
-     "//chrome/browser/gcm",
-     "//chrome/browser/glic",
+@@ -1127,7 +1127,6 @@ source_set("core") {
+     "//chrome/browser/glic/navigation_capture",
      "//chrome/browser/glic/public:features",
+     "//chrome/browser/glic/public:provider_features",
 -    "//chrome/browser/google",
      "//chrome/browser/gpu",
      "//chrome/browser/headless",
      "//chrome/browser/hid",
-@@ -2222,7 +2221,6 @@ source_set("browser") {
+@@ -2225,7 +2224,6 @@ source_set("browser") {
      "//chrome/browser/external_protocol",
      "//chrome/browser/first_run",
      "//chrome/browser/first_run:impl",
 -    "//chrome/browser/google",
      "//chrome/browser/headless:initializer",
      "//chrome/browser/history",
-     "//chrome/browser/history_embeddings",
+     "//chrome/browser/interstitials",
 @@ -2373,8 +2371,6 @@ source_set("browser") {
      "//chrome/browser/fcm",
      "//chrome/browser/feature_engagement",
@@ -190,7 +191,7 @@ diff --git a/chrome/browser/android/metrics/uma_session_stats.cc b/chrome/browse
 diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -1517,7 +1517,6 @@ BrowserProcessImpl::component_updater() {
+@@ -1518,7 +1518,6 @@ BrowserProcessImpl::component_updater() {
        std::make_unique<component_updater::TimerUpdateScheduler>();
  
    std::string brand;
@@ -201,7 +202,7 @@ diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_pro
 diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
 --- a/chrome/browser/chrome_browser_main.cc
 +++ b/chrome/browser/chrome_browser_main.cc
-@@ -564,11 +564,6 @@ void ProcessSingletonNotificationCallbackImpl(
+@@ -576,11 +576,6 @@ void ProcessSingletonNotificationCallbackImpl(
  
    StartupBrowserCreator::ProcessCommandLineAlreadyRunning(
        command_line, current_directory, startup_profile_path_info);
@@ -213,7 +214,7 @@ diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_brows
  }
  
  // Handles notifications from other processes. The function receives the
-@@ -2143,11 +2138,6 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
+@@ -2174,11 +2169,6 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
      upgrade_util::SaveLastModifiedTimeOfExe();
  #endif
  
@@ -228,7 +229,7 @@ diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_brows
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3268,7 +3268,6 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+@@ -3264,7 +3264,6 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
          switches::kForceAppMode,
  #endif
          switches::kForceUIDirection,
@@ -236,7 +237,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
          switches::kJavaScriptHarmony,
          switches::kEnableExperimentalWebAssemblyFeatures,
          embedder_support::kOriginTrialDisabledFeatures,
-@@ -6167,7 +6166,8 @@ GetClientDataHeader(content::FrameTreeNodeId frame_tree_node_id) {
+@@ -6200,7 +6199,8 @@ GetClientDataHeader(content::FrameTreeNodeId frame_tree_node_id) {
  }
  #endif
  
@@ -246,7 +247,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
  #if BUILDFLAG(IS_ANDROID)
      const std::string& client_data_header,
  #endif
-@@ -6214,7 +6214,7 @@ std::unique_ptr<blink::URLLoaderThrottle> CreateGoogleURLLoaderThrottle(
+@@ -6247,7 +6247,7 @@ std::unique_ptr<blink::URLLoaderThrottle> CreateGoogleURLLoaderThrottle(
        std::move(bound_session_request_throttled_handler),
  #endif
        std::move(dynamic_params));
@@ -255,7 +256,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
  
  std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
  ChromeContentBrowserClient::CreateURLLoaderThrottles(
-@@ -6271,15 +6271,6 @@ ChromeContentBrowserClient::CreateURLLoaderThrottles(
+@@ -6310,15 +6310,6 @@ ChromeContentBrowserClient::CreateURLLoaderThrottles(
        GetClientDataHeader(frame_tree_node_id);
  #endif
  
@@ -271,9 +272,9 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
    {
      auto* factory =
          ProtocolHandlerRegistryFactory::GetForBrowserContext(browser_context);
-@@ -6358,26 +6349,11 @@ ChromeContentBrowserClient::CreateURLLoaderThrottlesForKeepAlive(
+@@ -6397,26 +6388,11 @@ ChromeContentBrowserClient::CreateURLLoaderThrottlesForKeepAlive(
    Profile* profile = Profile::FromBrowserContext(browser_context);
-   DCHECK(profile);
+   CHECK(profile, base::NotFatalUntil::M163);
  
 -#if BUILDFLAG(IS_ANDROID)
 -  auto [client_data_header, unused_is_custom_tab] =
@@ -301,7 +302,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
 --- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
 +++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
-@@ -402,7 +402,6 @@ void CreateAndAddChromeThrottlesForNavigation(
+@@ -411,7 +411,6 @@ void CreateAndAddChromeThrottlesForNavigation(
  
  #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
  
@@ -486,7 +487,7 @@ diff --git a/chrome/browser/long_screenshots/long_screenshots_tab_service.cc b/c
 diff --git a/chrome/browser/metrics/BUILD.gn b/chrome/browser/metrics/BUILD.gn
 --- a/chrome/browser/metrics/BUILD.gn
 +++ b/chrome/browser/metrics/BUILD.gn
-@@ -278,7 +278,6 @@ source_set("impl") {
+@@ -282,7 +282,6 @@ source_set("impl") {
      "//chrome/browser/devtools",
      "//chrome/browser/first_run",
      "//chrome/browser/glic",
@@ -497,7 +498,7 @@ diff --git a/chrome/browser/metrics/BUILD.gn b/chrome/browser/metrics/BUILD.gn
 diff --git a/chrome/browser/metrics/chrome_metrics_service_client.cc b/chrome/browser/metrics/chrome_metrics_service_client.cc
 --- a/chrome/browser/metrics/chrome_metrics_service_client.cc
 +++ b/chrome/browser/metrics/chrome_metrics_service_client.cc
-@@ -672,7 +672,7 @@ ChromeMetricsServiceClient::GetNetworkTimeTracker() {
+@@ -678,7 +678,7 @@ ChromeMetricsServiceClient::GetNetworkTimeTracker() {
  }
  
  bool ChromeMetricsServiceClient::GetBrand(std::string* brand_code) {
@@ -652,7 +653,7 @@ diff --git a/chrome/browser/metrics/metrics_reporting_state.cc b/chrome/browser/
 diff --git a/chrome/browser/net/system_network_context_manager.cc b/chrome/browser/net/system_network_context_manager.cc
 --- a/chrome/browser/net/system_network_context_manager.cc
 +++ b/chrome/browser/net/system_network_context_manager.cc
-@@ -989,7 +989,6 @@ void SystemNetworkContextManager::ConfigureDefaultNetworkContextParams(
+@@ -991,7 +991,6 @@ void SystemNetworkContextManager::ConfigureDefaultNetworkContextParams(
      network_context_params->initial_variations_headers =
          variations_ids_provider->GetClientDataHeaders(false);
    }
@@ -696,7 +697,7 @@ diff --git a/chrome/browser/page_load_metrics/BUILD.gn b/chrome/browser/page_loa
 diff --git a/chrome/browser/page_load_metrics/observers/from_gws_page_load_metrics_observer.cc b/chrome/browser/page_load_metrics/observers/from_gws_page_load_metrics_observer.cc
 --- a/chrome/browser/page_load_metrics/observers/from_gws_page_load_metrics_observer.cc
 +++ b/chrome/browser/page_load_metrics/observers/from_gws_page_load_metrics_observer.cc
-@@ -350,8 +350,6 @@ FromGWSPageLoadMetricsLogger::~FromGWSPageLoadMetricsLogger() = default;
+@@ -351,8 +351,6 @@ FromGWSPageLoadMetricsLogger::~FromGWSPageLoadMetricsLogger() = default;
  void FromGWSPageLoadMetricsLogger::SetPreviouslyCommittedUrl(const GURL& url) {
    if (page_load_metrics::IsGoogleSearchResultUrl(url)) {
      previously_committed_url_is_search_results_ = true;
@@ -727,7 +728,7 @@ diff --git a/chrome/browser/page_load_metrics/page_load_metrics_initialize.cc b/
 diff --git a/chrome/browser/policy/BUILD.gn b/chrome/browser/policy/BUILD.gn
 --- a/chrome/browser/policy/BUILD.gn
 +++ b/chrome/browser/policy/BUILD.gn
-@@ -1529,7 +1529,7 @@ source_set("impl") {
+@@ -1530,7 +1530,7 @@ source_set("impl") {
    if (is_win) {
      sources += [ "browser_dm_token_storage_win.cc" ]
      deps += [
@@ -736,7 +737,7 @@ diff --git a/chrome/browser/policy/BUILD.gn b/chrome/browser/policy/BUILD.gn
        "//chrome/credential_provider/common:common_constants",
      ]
    }
-@@ -1545,7 +1545,7 @@ source_set("impl") {
+@@ -1546,7 +1546,7 @@ source_set("impl") {
        "status_provider/updater_status_and_value_provider.h",
      ]
      deps += [
@@ -748,7 +749,7 @@ diff --git a/chrome/browser/policy/BUILD.gn b/chrome/browser/policy/BUILD.gn
 diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -1036,7 +1036,10 @@ void ChromeBrowserMainExtraPartsProfiles::
+@@ -1041,7 +1041,10 @@ void ChromeBrowserMainExtraPartsProfiles::
  #if BUILDFLAG(IS_ANDROID)
    feed::FeedServiceFactory::GetInstance();
  #endif
@@ -784,10 +785,10 @@ diff --git a/chrome/browser/search_engines/BUILD.gn b/chrome/browser/search_engi
 diff --git a/chrome/browser/search_engines/ui_thread_search_terms_data.cc b/chrome/browser/search_engines/ui_thread_search_terms_data.cc
 --- a/chrome/browser/search_engines/ui_thread_search_terms_data.cc
 +++ b/chrome/browser/search_engines/ui_thread_search_terms_data.cc
-@@ -33,10 +33,6 @@ UIThreadSearchTermsData::UIThreadSearchTermsData() {
- std::string UIThreadSearchTermsData::GoogleBaseURLValue() const {
-   DCHECK(!BrowserThread::IsThreadInitialized(BrowserThread::UI) ||
-       BrowserThread::CurrentlyOn(BrowserThread::UI));
+@@ -35,10 +35,6 @@ std::string UIThreadSearchTermsData::GoogleBaseURLValue() const {
+   CHECK(!BrowserThread::IsThreadInitialized(BrowserThread::UI) ||
+             BrowserThread::CurrentlyOn(BrowserThread::UI),
+         base::NotFatalUntil::M163);
 -  GURL base_url(google_util::CommandLineGoogleBaseURL());
 -  if (base_url.is_valid())
 -    return base_url.spec();
@@ -850,7 +851,7 @@ diff --git a/chrome/browser/supervised_user/BUILD.gn b/chrome/browser/supervised
 diff --git a/chrome/browser/ui/android/omnibox/BUILD.gn b/chrome/browser/ui/android/omnibox/BUILD.gn
 --- a/chrome/browser/ui/android/omnibox/BUILD.gn
 +++ b/chrome/browser/ui/android/omnibox/BUILD.gn
-@@ -119,8 +119,6 @@ android_library("java") {
+@@ -122,8 +122,6 @@ android_library("java") {
      "java/src/org/chromium/chrome/browser/omnibox/fusebox/consent/DriveConsentDialog.java",
      "java/src/org/chromium/chrome/browser/omnibox/fusebox/consent/DriveConsentJsBridge.java",
      "java/src/org/chromium/chrome/browser/omnibox/fusebox/consent/DriveConsentKitClient.java",
@@ -862,7 +863,7 @@ diff --git a/chrome/browser/ui/android/omnibox/BUILD.gn b/chrome/browser/ui/andr
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java
-@@ -59,7 +59,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
+@@ -60,7 +60,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
  import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
  import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.PopupState;
  import org.chromium.chrome.browser.omnibox.fusebox.FuseboxCoordinator;
@@ -871,7 +872,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.omnibox.status.StatusCoordinator;
  import org.chromium.chrome.browser.omnibox.status.StatusCoordinator.PageInfoAction;
  import org.chromium.chrome.browser.omnibox.status.StatusView;
-@@ -665,7 +665,6 @@ public class LocationBarCoordinator
+@@ -670,7 +670,6 @@ public class LocationBarCoordinator
  
          mLocationBarMediator.destroy();
          mLocationBarMediator = null;
@@ -890,7 +891,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.omnibox.status.StatusCoordinator;
  import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
  import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
-@@ -761,22 +760,6 @@ public class LocationBarMediator
+@@ -758,22 +757,6 @@ public class LocationBarMediator
              }
          }
  
@@ -913,7 +914,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      }
  
      @VisibleForTesting
-@@ -793,8 +776,7 @@ public class LocationBarMediator
+@@ -790,8 +773,7 @@ public class LocationBarMediator
                              Profile profile = mProfileSupplier.get();
                              assert profile != null;
                              templateUrlService.addObserver(this);
@@ -923,7 +924,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
                          }));
  
          mLocationBarLayout.onFinishNativeInitialization();
-@@ -3549,13 +3531,12 @@ public class LocationBarMediator
+@@ -3552,13 +3534,12 @@ public class LocationBarMediator
          Profile profile = mProfileSupplier.get();
          TemplateUrlService templateUrlService = mTemplateUrlServiceSupplier.get();
          if (profile != null && templateUrlService != null) {
@@ -967,7 +968,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/geo/GeolocationHeader.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/geo/GeolocationHeader.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/geo/GeolocationHeader.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/geo/GeolocationHeader.java
-@@ -218,6 +218,7 @@ public class GeolocationHeader {
+@@ -223,6 +223,7 @@ public class GeolocationHeader {
  
      private static @HeaderState int geoHeaderStateForUrl(
              Profile profile, @Nullable TemplateUrlService service, String url) {
@@ -1022,7 +1023,7 @@ diff --git a/chrome/renderer/google_accounts_private_api_util.cc b/chrome/render
 diff --git a/chrome/renderer/url_loader_throttle_provider_impl.cc b/chrome/renderer/url_loader_throttle_provider_impl.cc
 --- a/chrome/renderer/url_loader_throttle_provider_impl.cc
 +++ b/chrome/renderer/url_loader_throttle_provider_impl.cc
-@@ -251,17 +251,6 @@ URLLoaderThrottleProviderImpl::CreateThrottles(
+@@ -242,17 +242,6 @@ URLLoaderThrottleProviderImpl::CreateThrottles(
    }
  #endif
  
@@ -1043,7 +1044,7 @@ diff --git a/chrome/renderer/url_loader_throttle_provider_impl.cc b/chrome/rende
 diff --git a/chrome/test/BUILD.gn b/chrome/test/BUILD.gn
 --- a/chrome/test/BUILD.gn
 +++ b/chrome/test/BUILD.gn
-@@ -2633,7 +2633,7 @@ test("unit_tests") {
+@@ -2546,7 +2546,7 @@ test("unit_tests") {
      "//chrome/browser/file_system_access:unit_tests",
      "//chrome/browser/gcm:unit_tests",
      "//chrome/browser/glic:unit_tests",
@@ -1297,7 +1298,7 @@ diff --git a/components/domain_reliability/uploader.cc b/components/domain_relia
 diff --git a/components/google/core/common/google_util.cc b/components/google/core/common/google_util.cc
 --- a/components/google/core/common/google_util.cc
 +++ b/components/google/core/common/google_util.cc
-@@ -36,64 +36,6 @@ namespace google_util {
+@@ -37,64 +37,6 @@ namespace google_util {
  
  namespace {
  
@@ -1362,7 +1363,7 @@ diff --git a/components/google/core/common/google_util.cc b/components/google/co
  // True if |url| is a valid URL with HTTP or HTTPS scheme. If |port_permission|
  // is DISALLOW_NON_STANDARD_PORTS, this also requires |url| to use the standard
  // port for its scheme (80 for HTTP, 443 for HTTPS).
-@@ -108,47 +50,7 @@ bool IsValidURL(const GURL& url, PortPermission port_permission) {
+@@ -109,47 +51,7 @@ bool IsValidURL(const GURL& url, PortPermission port_permission) {
  
  bool IsCanonicalHostGoogleHostname(std::string_view canonical_host,
                                     SubdomainPermission subdomain_permission) {
@@ -1411,7 +1412,7 @@ diff --git a/components/google/core/common/google_util.cc b/components/google/co
  }
  
  // Reads and caches a URL from a CommandLine switch, re-parsing if the switch
-@@ -190,21 +92,9 @@ BASE_FEATURE(kIsViewerGoogleSearchUrl, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -191,21 +93,9 @@ BASE_FEATURE(kIsViewerGoogleSearchUrl, base::FEATURE_ENABLED_BY_DEFAULT);
  
  // Global functions -----------------------------------------------------------
  
@@ -1434,7 +1435,7 @@ diff --git a/components/google/core/common/google_util.cc b/components/google/co
  std::string GetGoogleLocale(const std::string& application_locale) {
    // Google does not recognize "nb" for Norwegian Bokmal; it uses "no".
    return (application_locale == "nb") ? "no" : application_locale;
-@@ -212,34 +102,11 @@ std::string GetGoogleLocale(const std::string& application_locale) {
+@@ -222,34 +112,11 @@ base::i18n::LanguageTag GetGoogleLocale(
  
  GURL AppendGoogleLocaleParam(const GURL& url,
                               const std::string& application_locale) {
@@ -1471,7 +1472,7 @@ diff --git a/components/google/core/common/google_util.cc b/components/google/co
  }
  
  GURL GetGoogleSearchURL(const GURL& google_homepage_url) {
-@@ -279,224 +146,29 @@ bool IsGoogleDomainUrl(const GURL& url,
+@@ -289,224 +156,29 @@ bool IsGoogleDomainUrl(const GURL& url,
  
  bool IsGoogleHostname(std::string_view host,
                        SubdomainPermission subdomain_permission) {
@@ -1704,7 +1705,7 @@ diff --git a/components/google/core/common/google_util.cc b/components/google/co
 diff --git a/components/google/core/common/google_util.h b/components/google/core/common/google_util.h
 --- a/components/google/core/common/google_util.h
 +++ b/components/google/core/common/google_util.h
-@@ -45,7 +45,7 @@ enum class GoogleSearchMode {
+@@ -49,7 +49,7 @@ enum class GoogleSearchMode {
    kMaxValue = kFlights,
  };
  
@@ -1713,7 +1714,7 @@ diff --git a/components/google/core/common/google_util.h b/components/google/cor
  extern const char kGoogleSearchPrewarmPath[];
  
  // True iff |str| contains a "q=" or "as_q=" query parameter with a non-empty
-@@ -147,14 +147,6 @@ bool IsYoutubeDomainUrl(const GURL& url,
+@@ -155,14 +155,6 @@ bool IsYoutubeDomainUrl(const GURL& url,
  // True if |url| is hosted by Google.
  bool IsGoogleAssociatedDomainUrl(const GURL& url);
  
@@ -1728,7 +1729,7 @@ diff --git a/components/google/core/common/google_util.h b/components/google/cor
  // Appends the provided |key| and |value| pair to the "async" query param list,
  // according to the format used by the Google servers:
  //
-@@ -168,11 +160,6 @@ GURL AppendToAsyncQueryParam(const GURL& url,
+@@ -176,11 +168,6 @@ GURL AppendToAsyncQueryParam(const GURL& url,
                               const std::string& key,
                               const std::string& value);
  
@@ -1752,6 +1753,17 @@ diff --git a/components/omnibox/common/android/java/src/org/chromium/components/
      }
  
      /**
+diff --git a/components/omnibox/common/omnibox_features.cc b/components/omnibox/common/omnibox_features.cc
+--- a/components/omnibox/common/omnibox_features.cc
++++ b/components/omnibox/common/omnibox_features.cc
+@@ -792,6 +792,7 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
+ // implementation. On Android, enabling this flag will disable the legacy Java
+ // implementation.
+ BASE_FEATURE(kPlatformAgnosticXGeo, ENABLED);
++SET_CROMITE_FEATURE_DISABLED(kPlatformAgnosticXGeo);
+ 
+ // If enabled, URL-what-you-typed matches are made the default match instead of
+ // matches for the same URL with different casing, so verbatim input casing is
 diff --git a/components/page_load_metrics/browser/page_load_metrics_util.cc b/components/page_load_metrics/browser/page_load_metrics_util.cc
 --- a/components/page_load_metrics/browser/page_load_metrics_util.cc
 +++ b/components/page_load_metrics/browser/page_load_metrics_util.cc
@@ -1811,7 +1823,7 @@ diff --git a/components/search_engines/search_terms_data.cc b/components/search_
 diff --git a/components/search_engines/template_url.cc b/components/search_engines/template_url.cc
 --- a/components/search_engines/template_url.cc
 +++ b/components/search_engines/template_url.cc
-@@ -709,11 +709,7 @@ std::u16string TemplateURLRef::SearchTermToString16(
+@@ -708,11 +708,7 @@ std::u16string TemplateURLRef::SearchTermToString16(
  
  bool TemplateURLRef::HasGoogleBaseURLs(
      const SearchTermsData& search_terms_data) const {
@@ -1878,7 +1890,7 @@ diff --git a/components/search_provider_logos/logo_service_impl.cc b/components/
 diff --git a/components/url_matcher/url_util.cc b/components/url_matcher/url_util.cc
 --- a/components/url_matcher/url_util.cc
 +++ b/components/url_matcher/url_util.cc
-@@ -37,27 +37,15 @@ namespace {
+@@ -41,27 +41,15 @@ namespace {
  // Host/regex pattern for Google AMP Cache URLs.
  // See https://developers.google.com/amp/cache/overview#amp-cache-url-format
  // for a definition of the format of AMP Cache URLs.
@@ -1906,7 +1918,7 @@ diff --git a/components/url_matcher/url_util.cc b/components/url_matcher/url_uti
  void ProcessQueryToConditions(
      url_matcher::URLMatcherConditionFactory* condition_factory,
      const std::string& query,
-@@ -115,85 +103,10 @@ class EmbeddedURLExtractor {
+@@ -119,85 +107,10 @@ class EmbeddedURLExtractor {
  
    // Implements url_filter::GetEmbeddedURL().
    GURL GetEmbeddedURL(const GURL& url) {
@@ -2051,7 +2063,7 @@ diff --git a/net/base/url_util.cc b/net/base/url_util.cc
 diff --git a/services/network/network_context.cc b/services/network/network_context.cc
 --- a/services/network/network_context.cc
 +++ b/services/network/network_context.cc
-@@ -3419,7 +3419,7 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
+@@ -3843,7 +3843,7 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
    }
  #endif  // BUILDFLAG(IS_CT_SUPPORTED)
  

@@ -29,7 +29,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusMediator.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusMediator.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusMediator.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusMediator.java
-@@ -53,6 +53,7 @@ import org.chromium.chrome.browser.util.BrowserUiUtils;
+@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.util.BrowserUiUtils;
  import org.chromium.components.browser_ui.util.DrawableUtils;
  import org.chromium.components.content_settings.CookieControlsBridge;
  import org.chromium.components.content_settings.CookieControlsObserver;
@@ -37,7 +37,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
  import org.chromium.components.omnibox.AutocompleteInput;
  import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
-@@ -820,6 +821,8 @@ public class StatusMediator
+@@ -831,6 +832,8 @@ public class StatusMediator
  
          mModel.set(
                  StatusProperties.STATUS_ICON_RESOURCE, getStatusIconResourceForSearchEngineIcon());
@@ -46,7 +46,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
          setStatusClickListener(null);
          updateStatusViewVisibility();
          return true;
-@@ -935,7 +938,12 @@ public class StatusMediator
+@@ -946,7 +949,12 @@ public class StatusMediator
          if (isPageInfoMovedAndConnectionNotSecure()) {
              return 0;
          }
@@ -79,7 +79,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  
      private @StringRes int mAccessibilityToast;
      private @StringRes int mAccessibilityDoubleTapDescription;
-@@ -411,6 +413,32 @@ public class StatusView extends LinearLayout {
+@@ -409,6 +411,32 @@ public class StatusView extends LinearLayout {
       */
      void setStatusClickListener(View.OnClickListener listener) {
          setOnClickListener(listener);
@@ -112,7 +112,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      }
  
      /** Configure accessibility descriptions. */
-@@ -514,7 +542,8 @@ public class StatusView extends LinearLayout {
+@@ -512,7 +540,8 @@ public class StatusView extends LinearLayout {
          mIconView.setContentDescription(description);
          setImportantForAccessibility(importantForAccessibility);
          setFocusable(descriptionRes != 0);
@@ -125,7 +125,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusViewBinder.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusViewBinder.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusViewBinder.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/status/StatusViewBinder.java
-@@ -74,12 +74,7 @@ class StatusViewBinder implements ViewBinder<PropertyModel, StatusView, Property
+@@ -75,12 +75,7 @@ class StatusViewBinder implements ViewBinder<PropertyModel, StatusView, Property
                                      .getDimensionPixelSize(R.dimen.location_bar_height);
              view.setLayoutParams(params);
          } else if (propertyKey == StatusProperties.USE_WIDE_STATUS_ICON) {
@@ -153,7 +153,7 @@ new file mode 100644
 diff --git a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java b/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java
 --- a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java
 +++ b/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java
-@@ -20,7 +20,6 @@ import org.chromium.base.metrics.RecordUserAction;
+@@ -21,7 +21,6 @@ import org.chromium.base.metrics.RecordUserAction;
  import org.chromium.build.annotations.NullMarked;
  import org.chromium.build.annotations.Nullable;
  import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -161,7 +161,7 @@ diff --git a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/ut
  import org.chromium.ui.mojom.WindowOpenDisposition;
  
  /** Deals with multiple parts of browser UI code calls. */
-@@ -162,8 +161,8 @@ public class BrowserUiUtils {
+@@ -163,8 +162,8 @@ public class BrowserUiUtils {
       * @return Whether the page info item should be moved to the app menu.
       */
      public static boolean isPageInfoMovedToAppMenu(Context context) {

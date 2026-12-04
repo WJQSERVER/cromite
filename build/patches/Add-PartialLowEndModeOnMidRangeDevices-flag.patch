@@ -15,7 +15,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/base/features.cc b/base/features.cc
 --- a/base/features.cc
 +++ b/base/features.cc
-@@ -255,6 +255,10 @@ bool IsI18nOptimizationsEnabled() {
+@@ -260,6 +260,10 @@ bool IsI18nOptimizationsEnabled() {
    return g_i18n_optimizations.load(std::memory_order_relaxed);
  }
  

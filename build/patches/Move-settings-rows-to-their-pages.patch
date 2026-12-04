@@ -22,19 +22,19 @@ settings search finds them on their new pages.
 
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
- .../java/res/xml/appearance_preferences.xml   | 57 +++++++++++++++++++
+ .../java/res/xml/appearance_preferences.xml   | 61 +++++++++++++++++++
  .../java/res/xml/developer_preferences.xml    |  7 ++-
  .../java/res/xml/privacy_preferences.xml      |  7 ++-
  .../res/xml/privacy_preferences_cromite.xml   |  6 ++
  .../privacy/settings/PrivacySettings.java     | 14 +++++
- .../res/xml/accessibility_preferences.xml     | 46 ---------------
- 6 files changed, 85 insertions(+), 52 deletions(-)
+ .../res/xml/accessibility_preferences.xml     | 46 --------------
+ 6 files changed, 89 insertions(+), 52 deletions(-)
 
 diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/android/java/res/xml/appearance_preferences.xml
 --- a/chrome/android/java/res/xml/appearance_preferences.xml
 +++ b/chrome/android/java/res/xml/appearance_preferences.xml
-@@ -59,4 +59,61 @@ exclusive options. -->
-         android:order="6"
+@@ -65,4 +65,65 @@ exclusive options. -->
+         android:order="7"
          android:title="@string/tab_position_settings_title" />
  
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
@@ -61,24 +61,28 @@ diff --git a/chrome/android/java/res/xml/appearance_preferences.xml b/chrome/and
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:order="10"
 +        android:key="selection_popup_tabs_foreground"
++        android:persistent="true"
 +        android:summary="@string/selection_popup_tabs_foreground_summary"
 +        android:title="@string/selection_popup_tabs_foreground_title" />
 +
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:order="11"
 +        android:key="selection_popup_web_search_to_top"
++        android:persistent="true"
 +        android:summary="@string/selection_popup_web_search_to_top_summary"
 +        android:title="@string/selection_popup_web_search_to_top_title" />
 +
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:order="12"
 +        android:key="selection_popup_web_search_to_group"
++        android:persistent="true"
 +        android:summary="@string/selection_popup_web_search_to_group_summary"
 +        android:title="@string/selection_popup_web_search_to_group_title" />
 +
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:order="13"
 +        android:key="selection_popup_smart_text"
++        android:persistent="true"
 +        android:summary="@string/selection_popup_smart_text_summary"
 +        android:title="@string/selection_popup_smart_text_title" />
 +
@@ -131,7 +135,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/res/xml/privacy_preferences_cromite.xml b/chrome/android/java/res/xml/privacy_preferences_cromite.xml
 --- a/chrome/android/java/res/xml/privacy_preferences_cromite.xml
 +++ b/chrome/android/java/res/xml/privacy_preferences_cromite.xml
-@@ -64,6 +64,12 @@ found in the LICENSE file.
+@@ -66,6 +66,12 @@ found in the LICENSE file.
          android:summary="@string/throttle_main_thread_to_60hz_summary"
          app:featureName="throttle-main-thread-to-60hz"
          app:needRestart="true" />
@@ -185,7 +189,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
 diff --git a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 --- a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 +++ b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
-@@ -72,50 +72,4 @@ found in the LICENSE file.
+@@ -73,50 +73,4 @@ found in the LICENSE file.
          android:key="touchpad_overscroll_history_navigation"
          android:summary="@string/touchpad_overscroll_history_navigation_summary"
          android:title="@string/touchpad_overscroll_history_navigation_title"/>

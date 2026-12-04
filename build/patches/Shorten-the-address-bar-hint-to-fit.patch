@@ -23,7 +23,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBar.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBar.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBar.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBar.java
-@@ -214,6 +214,9 @@ public class UrlBar extends AutocompleteEditText {
+@@ -221,6 +221,9 @@ public class UrlBar extends AutocompleteEditText {
       */
      private @Nullable String mAccessibilityWarning;
  
@@ -33,7 +33,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      protected boolean mRequestingAutofillStructure;
  
      /** Delegate used to communicate with the content side and the parent layout. */
-@@ -1034,9 +1037,35 @@ public class UrlBar extends AutocompleteEditText {
+@@ -1072,9 +1075,35 @@ public class UrlBar extends AutocompleteEditText {
          sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
      }
  
@@ -72,15 +72,15 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarUnitTest.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarUnitTest.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarUnitTest.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarUnitTest.java
-@@ -48,6 +48,7 @@ import android.view.MotionEvent;
+@@ -47,6 +47,7 @@ import android.view.MotionEvent;
  import android.view.View;
  import android.view.View.MeasureSpec;
  import android.view.ViewStructure;
 +import android.view.accessibility.AccessibilityNodeInfo;
  import android.view.inputmethod.EditorInfo;
+ import android.view.inputmethod.InputConnection;
  import android.widget.FrameLayout;
- import android.widget.FrameLayout.LayoutParams;
-@@ -2293,6 +2294,27 @@ public class UrlBarUnitTest {
+@@ -2364,6 +2365,27 @@ public class UrlBarUnitTest {
          assertTrue(textWidth > 0);
      }
  
@@ -111,16 +111,16 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarViewBinder.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarViewBinder.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarViewBinder.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/UrlBarViewBinder.java
-@@ -73,7 +73,7 @@ class UrlBarViewBinder {
-                                 : 0);
-             }
+@@ -64,7 +64,7 @@ class UrlBarViewBinder {
+         } else if (propertyKey == UrlBarProperties.HAS_URL_SUGGESTIONS) {
+             view.setHandwritingBoundsExtendBelow(model.get(UrlBarProperties.HAS_URL_SUGGESTIONS));
          } else if (propertyKey == UrlBarProperties.HINT_TEXT) {
 -            view.setHint(getHintForModelState(model));
 +            view.setHintFittingWidth(getHintForModelState(model));
          } else if (propertyKey == UrlBarProperties.HINT_TEXT_COLOR) {
              view.setHintTextColor(model.get(UrlBarProperties.HINT_TEXT_COLOR));
          } else if (propertyKey == UrlBarProperties.INCOGNITO_COLORS_ENABLED) {
-@@ -93,7 +93,7 @@ class UrlBarViewBinder {
+@@ -84,7 +84,7 @@ class UrlBarViewBinder {
          } else if (propertyKey == UrlBarProperties.SELECT_ALL_ON_FOCUS) {
              view.setSelectAllOnFocus(model.get(UrlBarProperties.SELECT_ALL_ON_FOCUS));
          } else if (propertyKey == UrlBarProperties.SHOW_HINT_TEXT) {
@@ -129,7 +129,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
          } else if (propertyKey == UrlBarProperties.TEXT_CHANGE_LISTENER) {
              view.setTextChangeListener(model.get(UrlBarProperties.TEXT_CHANGE_LISTENER));
          } else if (propertyKey == UrlBarProperties.TEXT_COLOR) {
-@@ -143,7 +143,7 @@ class UrlBarViewBinder {
+@@ -134,7 +134,7 @@ class UrlBarViewBinder {
              view.setPaddingRelative(
                      view.getPaddingStart(), verticalPadding, view.getPaddingEnd(), verticalPadding);
              view.setUseSmallTextHeight(useSmallText);

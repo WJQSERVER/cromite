@@ -18,8 +18,9 @@ Require: Content-settings-infrastructure.patch
  ...BromiteTimezoneOverrideContentSetting.java | 147 +++++++++++++
  .../android/website_preference_bridge.cc      |  19 ++
  .../bromite_content_settings/timezone.grdp    |  39 ++++
+ .../content_settings/core/browser/BUILD.gn    |   1 +
  .../timezone_override.inc                     |  24 +++
- .../browser/content_settings_pref_provider.cc |  16 ++
+ .../browser/content_settings_pref_provider.cc |  29 +++
  .../browser/content_settings_pref_provider.h  |   4 +
  .../core/browser/content_settings_utils.cc    |   5 +
  .../core/browser/host_content_settings_map.cc |   8 +
@@ -30,14 +31,14 @@ Require: Content-settings-infrastructure.patch
  .../common/content_settings_mojom_traits.cc   |   3 +-
  .../common/content_settings_mojom_traits.h    |   5 +
  .../content_settings/core/common/pref_names.h |   3 +
- .../renderer/content_settings_agent_impl.cc   |  78 +++++++
- .../renderer/content_settings_agent_impl.h    |  10 +
+ .../renderer/content_settings_agent_impl.cc   | 178 +++++++++++++++-
+ .../renderer/content_settings_agent_impl.h    |  13 ++
  .../blink/renderer/core/timezone/build.gni    |   2 +
- .../timezone/external_timezone_controller.cc  |  40 ++++
- .../timezone/external_timezone_controller.h   |  34 +++
+ .../timezone/external_timezone_controller.cc  |  47 +++++
+ .../timezone/external_timezone_controller.h   |  40 ++++
  .../core/timezone/timezone_controller.cc      |  11 -
  .../core/timezone/timezone_controller.h       |  12 +-
- 27 files changed, 766 insertions(+), 17 deletions(-)
+ 28 files changed, 895 insertions(+), 18 deletions(-)
  create mode 100755 components/browser_ui/site_settings/android/java/res/layout/time_zone_select_dialog.xml
  create mode 100755 components/browser_ui/site_settings/android/java/res/layout/timezoneoverride_site_settings_preference.xml
  create mode 100755 components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/TimezoneOverrideSiteSettingsPreference.java
@@ -390,7 +391,7 @@ new file mode 100755
 diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/WebsitePreferenceBridge.java b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/WebsitePreferenceBridge.java
 --- a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/WebsitePreferenceBridge.java
 +++ b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/WebsitePreferenceBridge.java
-@@ -596,6 +596,14 @@ public class WebsitePreferenceBridge {
+@@ -603,6 +603,14 @@ public class WebsitePreferenceBridge {
          WebsitePreferenceBridgeJni.get().resetNotificationsSettingsForTest(browserContextHandle);
      }
  
@@ -405,10 +406,10 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
      @NativeMethods
      public interface Natives {
          boolean isNotificationEmbargoedForOrigin(
-@@ -766,5 +774,7 @@ public class WebsitePreferenceBridge {
-         String toDomainWildcardPattern(String pattern);
- 
-         String toHostOnlyPattern(String pattern);
+@@ -777,5 +785,7 @@ public class WebsitePreferenceBridge {
+         void recordContentSettingsHistogram(
+                 @JniType("std::string") String histogramName,
+                 @ContentSettingsType.EnumType int contentSettingsType);
 +        String getCustomTimezone(BrowserContextHandle browserContextHandle);
 +        void setCustomTimezone(BrowserContextHandle browserContextHandle, String custom_timezone);
      }
@@ -568,8 +569,8 @@ new file mode 100644
 diff --git a/components/browser_ui/site_settings/android/website_preference_bridge.cc b/components/browser_ui/site_settings/android/website_preference_bridge.cc
 --- a/components/browser_ui/site_settings/android/website_preference_bridge.cc
 +++ b/components/browser_ui/site_settings/android/website_preference_bridge.cc
-@@ -1368,6 +1368,25 @@ JNI_WebsitePreferenceBridge_ToHostOnlyPattern(JNIEnv* env,
-   return ConvertUTF8ToJavaString(env, host_only_pattern.ToString());
+@@ -1376,6 +1376,25 @@ static void JNI_WebsitePreferenceBridge_RecordContentSettingsHistogram(
+       histogram_name, static_cast<ContentSettingsType>(content_settings_type));
  }
  
 +static void JNI_WebsitePreferenceBridge_SetCustomTimezone(
@@ -623,7 +624,7 @@ new file mode 100644
 +    Enter a time zone (default UTC)
 +  </message>
 +  <message name="IDS_WEBSITE_SETTINGS_CATEGORY_TIMEZONE_OVERRIDE_RANDOM" desc="Summary text for random timezone override." formatter_data="android_java">
-+    Random (for each page)
++    Random
 +  </message>
 +  <message name="IDS_WEBSITE_SETTINGS_SELECT_BUTTON" desc="Primary button text for choosing a timezone from a list." formatter_data="android_java">
 +    Choose time zone…
@@ -638,6 +639,17 @@ new file mode 100644
 +    Time zone override
 +  </message>
 +</grit-part>
+diff --git a/components/content_settings/core/browser/BUILD.gn b/components/content_settings/core/browser/BUILD.gn
+--- a/components/content_settings/core/browser/BUILD.gn
++++ b/components/content_settings/core/browser/BUILD.gn
+@@ -71,6 +71,7 @@ static_library("browser") {
+     "//services/network/public/mojom",
+     "//services/preferences/public/cpp",
+     "//services/tracing/public/cpp",
++    "//third_party/icu",
+   ]
+ 
+   if (use_blink) {
 diff --git a/components/content_settings/core/browser/bromite_content_settings/timezone_override.inc b/components/content_settings/core/browser/bromite_content_settings/timezone_override.inc
 new file mode 100644
 --- /dev/null
@@ -670,7 +682,23 @@ new file mode 100644
 diff --git a/components/content_settings/core/browser/content_settings_pref_provider.cc b/components/content_settings/core/browser/content_settings_pref_provider.cc
 --- a/components/content_settings/core/browser/content_settings_pref_provider.cc
 +++ b/components/content_settings/core/browser/content_settings_pref_provider.cc
-@@ -112,6 +112,8 @@ void PrefProvider::RegisterProfilePrefs(
+@@ -15,6 +15,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/metrics/histogram_macros.h"
++#include "base/strings/string_util.h"
+ #include "base/time/default_clock.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
+@@ -39,6 +40,7 @@
+ #include "services/preferences/public/cpp/dictionary_value_update.h"
+ #include "services/preferences/public/cpp/scoped_pref_update.h"
+ #include "services/tracing/public/cpp/perfetto/macros.h"
++#include "third_party/icu/source/i18n/unicode/timezone.h"
+ #include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_content_settings_event_info.pbzero.h"
+ 
+ namespace content_settings {
+@@ -115,6 +117,8 @@ void PrefProvider::RegisterProfilePrefs(
                                       info->GetPrefRegistrationFlags());
    }
  
@@ -679,7 +707,7 @@ diff --git a/components/content_settings/core/browser/content_settings_pref_prov
    // Obsolete prefs ----------------------------------------------------------
  
    // These prefs have been removed, but need to be registered so they can
-@@ -201,6 +203,10 @@ PrefProvider::PrefProvider(PrefService* prefs,
+@@ -206,6 +210,10 @@ PrefProvider::PrefProvider(PrefService* prefs,
      event_args->set_number_of_exceptions(
          num_exceptions);  // PrefProvider::PrefProvider.
    });
@@ -690,7 +718,7 @@ diff --git a/components/content_settings/core/browser/content_settings_pref_prov
  }
  
  PrefProvider::~PrefProvider() {
-@@ -634,4 +640,14 @@ void PrefProvider::SetClockForTesting(const base::Clock* clock) {
+@@ -640,4 +648,25 @@ void PrefProvider::SetClockForTesting(const base::Clock* clock) {
    }
  }
  
@@ -699,6 +727,17 @@ diff --git a/components/content_settings/core/browser/content_settings_pref_prov
 +}
 +
 +void PrefProvider::SetPrefTimezoneOverrideValue(const std::string& timezone) {
++  // Keep the last valid ID: the renderer cannot apply an unknown one. Empty
++  // means UTC. Only printable ASCII: Blink reads the ID as ASCII.
++  if (!timezone.empty()) {
++    std::unique_ptr<icu::TimeZone> zone(
++        icu::TimeZone::createTimeZone(icu::UnicodeString::fromUTF8(timezone)));
++    if (!std::ranges::all_of(
++            timezone, [](char c) { return base::IsAsciiPrintable(c); }) ||
++        *zone == icu::TimeZone::getUnknown()) {
++      return;
++    }
++  }
 +  prefs_->SetString(
 +        prefs::kContentSettingsCustomTimezone, timezone);
 +  custom_timezone_ = timezone;
@@ -744,7 +783,7 @@ diff --git a/components/content_settings/core/browser/content_settings_utils.cc 
 diff --git a/components/content_settings/core/browser/host_content_settings_map.cc b/components/content_settings/core/browser/host_content_settings_map.cc
 --- a/components/content_settings/core/browser/host_content_settings_map.cc
 +++ b/components/content_settings/core/browser/host_content_settings_map.cc
-@@ -747,6 +747,14 @@ void HostContentSettingsMap::SetClockForTesting(const base::Clock* clock) {
+@@ -741,6 +741,14 @@ void HostContentSettingsMap::SetClockForTesting(const base::Clock* clock) {
    }
  }
  
@@ -843,26 +882,85 @@ diff --git a/components/content_settings/core/common/pref_names.h b/components/c
 diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc b/components/content_settings/renderer/content_settings_agent_impl.cc
 --- a/components/content_settings/renderer/content_settings_agent_impl.cc
 +++ b/components/content_settings/renderer/content_settings_agent_impl.cc
-@@ -8,7 +8,9 @@
+@@ -4,12 +4,18 @@
+ 
+ #include "components/content_settings/renderer/content_settings_agent_impl.h"
+ 
++#include <algorithm>
+ #include <utility>
  
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
 +#include "base/logging.h"
  #include "base/metrics/histogram_functions.h"
++#include "base/no_destructor.h"
 +#include "base/rand_util.h"
  #include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
++#include "base/task/single_thread_task_runner.h"
  #include "components/content_settings/core/common/content_settings.h"
  #include "components/content_settings/core/common/content_settings.mojom.h"
-@@ -163,6 +165,7 @@ void ContentSettingsAgentImpl::DidCommitProvisionalLoad(
+ #include "components/content_settings/core/common/content_settings_pattern.h"
+@@ -52,6 +58,28 @@ bool IsFrameWithOpaqueOrigin(WebFrame* frame) {
+          frame->Top()->GetSecurityOrigin().IsOpaque();
+ }
+ 
++// The ICU default time zone is process-wide, so all frames share one override.
++std::unique_ptr<blink::ExternalTimeZoneController::TimeZoneOverride>&
++ProcessTimeZoneOverride() {
++  static base::NoDestructor<
++      std::unique_ptr<blink::ExternalTimeZoneController::TimeZoneOverride>>
++      timezone_override;
++  return *timezone_override;
++}
++
++// Frames in this process whose last decision is a mode other than System.
++int g_frames_using_timezone_override = 0;
++
++// All agents in this process, System ones included: each one can observe a
++// switch of the process zone.
++int g_content_settings_agents = 0;
++
++void ReleaseUnusedTimeZoneOverride() {
++  if (!g_frames_using_timezone_override) {
++    ProcessTimeZoneOverride().reset();
++  }
++}
++
+ }  // namespace
+ 
+ ContentSettingsAgentImpl::Delegate::~Delegate() = default;
+@@ -101,9 +129,19 @@ ContentSettingsAgentImpl::ContentSettingsAgentImpl(
+         ContentSettingsAgentImpl::Get(main_frame);
+     allow_running_insecure_content_ = parent->allow_running_insecure_content_;
+   }
++
++  // The initial empty document runs no commit observers, but its creator can
++  // write script into it. Claim the creator's time zone policy from birth.
++  ++g_content_settings_agents;
++  SetUsesTimeZoneOverride(InheritsTimeZoneOverride());
+ }
+ 
+-ContentSettingsAgentImpl::~ContentSettingsAgentImpl() = default;
++ContentSettingsAgentImpl::~ContentSettingsAgentImpl() {
++  // A closed or evicted frame releases the override only if it was the last
++  // frame using one.
++  SetUsesTimeZoneOverride(false);
++  --g_content_settings_agents;
++}
+ 
+ mojom::ContentSettingsManager&
+ ContentSettingsAgentImpl::GetContentSettingsManager() {
+@@ -165,6 +203,7 @@ void ContentSettingsAgentImpl::DidCommitProvisionalLoad(
    // correctly detect that a piece of content flipped from "not blocked" to
    // "blocked".
-   ClearBlockedContentSettings(); // do not remove
+   ClearBlockedContentSettings();
 +  UpdateOverrides();
  
    blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
    if (frame->Parent())
-@@ -523,4 +526,79 @@ void ContentSettingsAgentImpl::ClearBlockedContentSettings() {
-   cached_script_permissions_.clear();
+@@ -489,4 +528,141 @@ void ContentSettingsAgentImpl::ClearBlockedContentSettings() {
+   cached_storage_permissions_.clear();
  }
  
 +bool ContentSettingsAgentImpl::UpdateOverrides() {
@@ -872,6 +970,17 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
 +  if (content_setting_rules_) {
 +    setting = GetContentSetting(
 +        ContentSettingsType::TIMEZONE_OVERRIDE, setting);
++  } else {
++    // A synchronous about:blank commit or a replacement gets no rules. Until
++    // rules arrive, keep the policy inherited at creation. A protected
++    // document keeps the zone in effect, even alone: no redraw, no change().
++    if (uses_timezone_override_ && ProcessTimeZoneOverride()) {
++      return true;
++    }
++    return UpdateTimeZoneOverride(uses_timezone_override_
++                                      ? CONTENT_SETTING_BLOCK
++                                      : CONTENT_SETTING_ALLOW,
++                                  std::string());
 +  }
 +  return UpdateTimeZoneOverride(
 +      setting, content_setting_rules_->timezone_override_value);
@@ -883,16 +992,22 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
 +    const std::string& timezone_override_value) {
 +  // base/i18n/icu_util.cc # 329
 +
++  SetUsesTimeZoneOverride(setting != CONTENT_SETTING_ALLOW);
 +  if (setting == CONTENT_SETTING_ALLOW) {
-+    // system time
-+    if (timezone_override_) {
-+      timezone_override_.reset();
-+    }
++    // system time, once no frame in this process uses an override
++    return true;
++  }
++
++  auto& timezone_override = ProcessTimeZoneOverride();
++  // Any other document in the process would see a switch, and so learn of
++  // this commit: keep the zone in effect.
++  if (timezone_override && g_content_settings_agents > 1) {
 +    return true;
 +  }
 +
 +  // https://chromium-review.googlesource.com/c/chromium/src/+/7031664
-+  if (blink::ExternalTimeZoneController::HasTimeZoneOverride()) {
++  if (!timezone_override &&
++      blink::ExternalTimeZoneController::HasTimeZoneOverride()) {
 +    DLOG(INFO) << "UpdateTimeZoneOverride: already set";
 +    return false;
 +  }
@@ -919,18 +1034,36 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
 +      delete timezones;
 +    }
 +  } else if (setting == CONTENT_SETTING_ASK) {
-+    if (timezone_override_value.empty())
-+      timezone_id = "UTC";
-+    else
-+      timezone_id = timezone_override_value;
++    timezone_id = timezone_override_value;
++  }
++  // Blink needs a non-empty ID and reads it only up to the first NUL. An empty
++  // custom ID means UTC, and so does an empty random draw. An unknown ID also
++  // means UTC, also where change() would keep the current zone. Only printable
++  // ASCII, so that Blink validates the same string as this check.
++  std::unique_ptr<icu::TimeZone> zone(
++      icu::TimeZone::createTimeZone(icu::UnicodeString::fromUTF8(timezone_id)));
++  if (timezone_id.empty() ||
++      !std::ranges::all_of(
++          timezone_id, [](char c) { return base::IsAsciiPrintable(c); }) ||
++      *zone == icu::TimeZone::getUnknown()) {
++    timezone_id = "UTC";
 +  }
 +
-+  timezone_override_.reset();
-+  timezone_override_ =
++  if (timezone_override) {
++    // Alone in the process (an isolated reload): Random redraws and Custom
++    // applies its ID in place.
++    timezone_override->change(timezone_id);
++    return true;
++  }
++
++  timezone_override =
 +      blink::ExternalTimeZoneController::SetTimeZoneOverride(timezone_id);
-+  if (!timezone_override_) {
++  if (!timezone_override) {
 +    DLOG(WARNING) << "UpdateTimeZoneOverride - Invalid timezone id '"
-+                  << timezone_id << "'";
++                  << timezone_id << "', using UTC";
++    // Never leave pages on the system time zone while an override is set.
++    timezone_override =
++        blink::ExternalTimeZoneController::SetTimeZoneOverride("UTC");
 +    return false;
 +  } else {
 +    DLOG(INFO)
@@ -940,11 +1073,38 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
 +  }
 +}
 +
++bool ContentSettingsAgentImpl::InheritsTimeZoneOverride() {
++  blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
++  blink::WebFrame* creator =
++      frame->Parent() ? frame->Parent() : frame->Opener();
++  if (!creator || !creator->IsWebLocalFrame()) {
++    // Unknown creator: never the system zone by default.
++    return true;
++  }
++  ContentSettingsAgentImpl* creator_agent = ContentSettingsAgentImpl::Get(
++      content::RenderFrame::FromWebFrame(creator->ToWebLocalFrame()));
++  return !creator_agent || creator_agent->uses_timezone_override_;
++}
++
++void ContentSettingsAgentImpl::SetUsesTimeZoneOverride(bool uses) {
++  if (uses == uses_timezone_override_) {
++    return;
++  }
++  uses_timezone_override_ = uses;
++  g_frames_using_timezone_override += uses ? 1 : -1;
++  if (!g_frames_using_timezone_override) {
++    // Release in a later task: a document that replaces this one in the same
++    // task keeps the zone instead of passing through the system zone.
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&ReleaseUnusedTimeZoneOverride));
++  }
++}
++
  }  // namespace content_settings
 diff --git a/components/content_settings/renderer/content_settings_agent_impl.h b/components/content_settings/renderer/content_settings_agent_impl.h
 --- a/components/content_settings/renderer/content_settings_agent_impl.h
 +++ b/components/content_settings/renderer/content_settings_agent_impl.h
-@@ -23,6 +23,10 @@
+@@ -24,6 +24,10 @@
  #include "third_party/blink/public/platform/web_content_settings_client.h"
  #include "url/origin.h"
  
@@ -955,16 +1115,19 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.h 
  namespace blink {
  class WebFrame;
  class WebURL;
-@@ -174,6 +178,12 @@ class ContentSettingsAgentImpl
+@@ -169,6 +173,15 @@ class ContentSettingsAgentImpl
    std::unique_ptr<Delegate> delegate_;
  
    mojo::AssociatedReceiverSet<mojom::ContentSettingsAgent> receivers_;
 +
-+  std::unique_ptr<blink::ExternalTimeZoneController::TimeZoneOverride> timezone_override_;
++  // Whether this frame counts toward the process-wide time zone override.
++  bool uses_timezone_override_ = false;
 +
 +  bool UpdateOverrides();
 +  bool UpdateTimeZoneOverride(ContentSetting setting, const std::string& timezone_override_value);
 +  bool UpdateLocaleOverride(ContentSetting setting);
++  bool InheritsTimeZoneOverride();
++  void SetUsesTimeZoneOverride(bool uses);
  };
  
  }  // namespace content_settings
@@ -982,7 +1145,7 @@ diff --git a/third_party/blink/renderer/core/timezone/external_timezone_controll
 new file mode 100644
 --- /dev/null
 +++ b/third_party/blink/renderer/core/timezone/external_timezone_controller.cc
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,47 @@
 +// Copyright 2019 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1022,12 +1185,19 @@ new file mode 100644
 +  TimeZoneController::ClearTimeZoneOverride();
 +}
 +
++// static
++void ExternalTimeZoneController::ChangeTimeZoneOverride(
++    const std::string& timezone_id) {
++  DCHECK(IsMainThread());
++  TimeZoneController::ChangeTimeZoneOverride(String(timezone_id.c_str()));
++}
++
 +}  // namespace blink
 diff --git a/third_party/blink/renderer/core/timezone/external_timezone_controller.h b/third_party/blink/renderer/core/timezone/external_timezone_controller.h
 new file mode 100644
 --- /dev/null
 +++ b/third_party/blink/renderer/core/timezone/external_timezone_controller.h
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,40 @@
 +#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMEZONE_EXTERNAL_TIMEZONE_CONTROLLER_H_
 +#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMEZONE_EXTERNAL_TIMEZONE_CONTROLLER_H_
 +
@@ -1045,6 +1215,11 @@ new file mode 100644
 +    TimeZoneOverride() = default;
 +
 +   public:
++    // Switches the active override. An invalid ID keeps the current zone.
++    void change(const std::string& timezone_id) {
++      ChangeTimeZoneOverride(timezone_id);
++    }
++
 +    ~TimeZoneOverride() { ClearTimeZoneOverride(); }
 +  };
 +
@@ -1055,6 +1230,7 @@ new file mode 100644
 +
 + private:
 +  static void ClearTimeZoneOverride();
++  static void ChangeTimeZoneOverride(const std::string& timezone_id);
 +
 +  ExternalTimeZoneController();
 +};

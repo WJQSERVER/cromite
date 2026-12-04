@@ -11,7 +11,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/content/browser/renderer_host/render_widget_host_impl.cc b/content/browser/renderer_host/render_widget_host_impl.cc
 --- a/content/browser/renderer_host/render_widget_host_impl.cc
 +++ b/content/browser/renderer_host/render_widget_host_impl.cc
-@@ -1110,7 +1110,7 @@ blink::VisualProperties RenderWidgetHostImpl::GetVisualProperties() {
+@@ -1111,7 +1111,7 @@ blink::VisualProperties RenderWidgetHostImpl::GetVisualProperties() {
    // If hardware acceleration is disabled then do not report the display as
    // HDR or high bit depth because it is too resource intensive to run on the
    // CPU.

@@ -18,15 +18,15 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextM
  import org.chromium.chrome.browser.IntentHandler;
  import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
  import org.chromium.chrome.browser.bookmarks.BookmarkModel;
-@@ -42,6 +43,7 @@ import org.chromium.chrome.browser.preferences.Pref;
- import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFactory;
- import org.chromium.chrome.browser.printing.TabPrinter;
+@@ -41,6 +42,7 @@ import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFa
+ import org.chromium.chrome.browser.printing.PrintingDelegate;
  import org.chromium.chrome.browser.profiles.Profile;
+ import org.chromium.chrome.browser.reader_mode.ReaderModeManager;
 +import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
  import org.chromium.chrome.browser.tabmodel.TabModelSelector;
  import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
  import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-@@ -370,6 +372,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -364,6 +366,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
              @Nullable Referrer referrer,
              boolean navigateToTab,
              @Nullable AdditionalNavigationParams additionalNavigationParams) {
@@ -34,7 +34,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextM
          RecordUserAction.record("MobileNewTabOpened");
          RecordUserAction.record("LinkOpenedInNewTab");
          LoadUrlParams loadUrlParams = new LoadUrlParams(url.getSpec());
-@@ -397,6 +400,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -391,6 +394,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
              GURL url,
              @Nullable Referrer referrer,
              @Nullable AdditionalNavigationParams additionalNavigationParams) {

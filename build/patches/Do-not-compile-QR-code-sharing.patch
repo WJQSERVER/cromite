@@ -17,7 +17,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
-@@ -2730,7 +2730,6 @@ if (_is_default_toolchain) {
+@@ -2745,7 +2745,6 @@ if (_is_default_toolchain) {
        "../browser/share/android/java/src/org/chromium/chrome/browser/share/link_to_text/LinkToTextBridge.java",
        "../browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/LongScreenshotsTabService.java",
        "../browser/share/android/java/src/org/chromium/chrome/browser/share/long_screenshots/bitmap_generation/LongScreenshotsTabServiceFactory.java",
@@ -28,7 +28,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -259,7 +259,6 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+@@ -262,7 +262,6 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
  import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
  import org.chromium.chrome.browser.share.ShareDelegate;
  import org.chromium.chrome.browser.share.ShareHelper;
@@ -36,7 +36,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfBackPressHandler;
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfGestureDetector;
-@@ -4565,10 +4564,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -4591,10 +4590,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              return false;
          } else if (id == R.id.qr_code_menu_id) {
              assert currentTab != null;
@@ -59,7 +59,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
  import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab.TabContextMenuItemDelegate;
-@@ -1242,17 +1241,6 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -1248,17 +1247,6 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
              if (tab != null) {
                  TranslateBridge.translateTabWhenReady(tab);
              }
@@ -102,7 +102,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordi
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -2022,7 +2022,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+@@ -2084,7 +2084,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
    registry->RegisterBooleanPref(prefs::kChromeForTestingAllowed, true);
  #endif
  
@@ -143,7 +143,7 @@ diff --git a/chrome/browser/share/android/java/src/org/chromium/chrome/browser/s
      }
  
      private void maybeAddLongScreenshotFirstPartyOption() {
-@@ -471,25 +467,6 @@ public abstract class ChromeProvidedSharingOptionsProviderBase {
+@@ -472,25 +468,6 @@ public abstract class ChromeProvidedSharingOptionsProviderBase {
                  .build();
      }
  

@@ -5,9 +5,9 @@ Subject: Disable Accessibility service by default
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  .../Disable-Accessibility-service-by-default.grdp        | 9 +++++++++
- .../android/java/res/xml/accessibility_preferences.xml   | 5 +++++
+ .../android/java/res/xml/accessibility_preferences.xml   | 6 ++++++
  .../accessibility/WebContentsAccessibilityImpl.java      | 5 +++++
- 3 files changed, 19 insertions(+)
+ 3 files changed, 20 insertions(+)
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Disable-Accessibility-service-by-default.grdp
 
 diff --git a/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Disable-Accessibility-service-by-default.grdp b/chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Disable-Accessibility-service-by-default.grdp
@@ -27,12 +27,13 @@ new file mode 100644
 diff --git a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 --- a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 +++ b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
-@@ -14,6 +14,11 @@ found in the LICENSE file.
+@@ -14,6 +14,12 @@ found in the LICENSE file.
          android:key="zoom_info"
          android:title="@string/zoom_info_preference_title"/>
  
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:key="enable_accessibility"
++        android:persistent="true"
 +        android:summary="@string/enable_accessibility_summary"
 +        android:title="@string/enable_accessibility_title" />
 +

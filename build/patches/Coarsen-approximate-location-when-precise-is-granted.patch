@@ -1,0 +1,3477 @@
+From: hawkff <109485367+hawkff@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 14:03:25 +0000
+Subject: Coarsen approximate location when precise is granted
+
+A site that the user allowed only approximate location got no position
+while Cromite held Android's precise location permission. Each request
+failed with "position unavailable", and so did later precise requests in
+the same session.
+
+Such a site now gets a blurred position. It is made the way Android
+blurs the location for apps that hold only approximate access: a random
+offset that moves slowly, then a grid of 2 km. Altitude, heading and
+speed are removed, and the time is rounded down to the minute. Every
+position is blurred this way, also one that Android already blurred. A
+new position is given at most every 15 minutes. This blurring is no
+guarantee against a site that already knows some of the user's precise
+positions.
+
+Each profile has its own offset. The regular profile's offset is saved
+for the current boot of the device before it is used, so a browser
+restart keeps it. If it cannot be saved, for example because the boot
+cannot be identified, such sites get "position unavailable" until a
+save works. Deleting the cookies and site data of all sites for all
+time replaces the offset, and the deletion completes only once the old
+offset is gone. An incognito profile has its own offset, kept only in
+memory and discarded with the profile.
+
+No site gets a position measured before the last full deletion of site
+data. A site allowed precise location also gets none measured before it
+started listening or before its permission changed; it gets Android's
+own positions, each only once, and the browser keeps none for it: a
+cached query returns "position unavailable". A site allowed approximate
+location gets the profile's current blurred position at once.
+enableHighAccuracy again only chooses how the position is measured. A
+site gets nothing from the browser after its permission is revoked.
+
+While DevTools emulates the position of a tab, sites in that tab get
+only the emulated position, blurred with a separate offset of that
+emulation if they are allowed only approximate location. With only
+Android's approximate permission, sites allowed approximate location
+get Android's position blurred once more.
+
+License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
+
+---
+ content/browser/BUILD.gn                      |   2 +
+ .../browsing_data_remover_impl.cc             |  35 +
+ .../browsing_data_remover_impl.h              |   6 +-
+ .../devtools/protocol/emulation_handler.cc    |  18 +
+ .../geolocation/approximate_location.cc       | 670 ++++++++++++++++++
+ .../geolocation/approximate_location.h        | 290 ++++++++
+ .../approximate_location_unittest.cc          | 560 +++++++++++++++
+ .../geolocation/geolocation_service_impl.cc   | 445 +++++++++++-
+ .../geolocation_service_impl_unittest.cc      |  71 ++
+ content/test/BUILD.gn                         |   1 +
+ .../geolocation/LocationProviderAdapter.java  |  25 +-
+ .../geolocation/LocationProviderAndroid.java  |  91 ++-
+ .../geolocation/LocationProviderTest.java     | 184 ++++-
+ .../geolocation/geolocation_provider_impl.cc  | 121 +---
+ .../geolocation/geolocation_provider_impl.h   |  23 +-
+ .../geolocation_provider_impl_unittest.cc     | 163 ++---
+ .../location_api_adapter_android.cc           |  70 +-
+ .../location_api_adapter_android.h            |   4 +-
+ .../device/public/mojom/geoposition.mojom     |   9 +
+ .../histograms/metadata/history/enums.xml     |   1 +
+ .../metadata/history/histograms.xml           |   1 +
+ 21 files changed, 2505 insertions(+), 285 deletions(-)
+ create mode 100644 content/browser/geolocation/approximate_location.cc
+ create mode 100644 content/browser/geolocation/approximate_location.h
+ create mode 100644 content/browser/geolocation/approximate_location_unittest.cc
+
+diff --git a/content/browser/BUILD.gn b/content/browser/BUILD.gn
+--- a/content/browser/BUILD.gn
++++ b/content/browser/BUILD.gn
+@@ -1082,6 +1082,8 @@ source_set("browser") {
+     "generic_sensor/frame_sensor_provider_proxy.h",
+     "generic_sensor/web_contents_sensor_provider_proxy.cc",
+     "generic_sensor/web_contents_sensor_provider_proxy.h",
++    "geolocation/approximate_location.cc",
++    "geolocation/approximate_location.h",
+     "geolocation/geolocation_service_impl.cc",
+     "geolocation/geolocation_service_impl.h",
+     "global_privacy_control_util.cc",
+diff --git a/content/browser/browsing_data/browsing_data_remover_impl.cc b/content/browser/browsing_data/browsing_data_remover_impl.cc
+--- a/content/browser/browsing_data/browsing_data_remover_impl.cc
++++ b/content/browser/browsing_data/browsing_data_remover_impl.cc
+@@ -33,6 +33,7 @@
+ #include "content/browser/browsing_data/browsing_data_filter_builder_impl.h"
+ #include "content/browser/btm/btm_service_impl.h"
+ #include "content/browser/btm/btm_utils.h"
++#include "content/browser/geolocation/approximate_location.h"
+ #include "content/browser/preloading/prefetch/prefetch_features.h"
+ #include "content/browser/preloading/prefetch/prefetch_service.h"
+ #include "content/browser/preloading/prefetch/prefetch_status.h"
+@@ -441,6 +442,28 @@ void BrowsingDataRemoverImpl::RemoveImpl(
+           ? base::RepeatingCallback<bool(const GURL&)>()
+           : url_filter;
+ 
++  //////////////////////////////////////////////////////////////////////////////
++  // APPROXIMATE LOCATION
++  // Deleting cookies and site data of all sites for all time, in the whole
++  // profile, also replaces the offset that blurs the location for sites
++  // allowed only approximate location, and drops the kept positions. Deleting
++  // the data of some sites, or of one storage partition, does not.
++  if ((remove_mask & DATA_TYPE_COOKIES) &&
++      (origin_type_mask_ & ORIGIN_TYPE_UNPROTECTED_WEB) &&
++      delete_begin_.is_null() && delete_end_.is_max() &&
++      filter_builder->MatchesAllOriginsAndDomains() &&
++      !filter_builder->GetStoragePartitionConfig().has_value() &&
++      !filter_builder->PartitionedCookiesOnly()) {
++    // The removal is done only once the old offsets cannot be read back.
++    ApproximateLocation::ResetForBrowserContext(
++        browser_context_,
++        base::BindOnce(
++            &BrowsingDataRemoverImpl::OnApproximateLocationReset,
++            GetWeakPtr(),
++            CreateTaskCompletionClosure(
++                TracingDataType::kApproximateLocation)));
++  }
++
+   //////////////////////////////////////////////////////////////////////////////
+   // DATA_TYPE_DOWNLOADS
+   if ((remove_mask & DATA_TYPE_DOWNLOADS) &&
+@@ -955,6 +978,16 @@ void BrowsingDataRemoverImpl::Notify() {
+       base::BindOnce(&BrowsingDataRemoverImpl::RunNextTask, GetWeakPtr()));
+ }
+ 
++void BrowsingDataRemoverImpl::OnApproximateLocationReset(
++    base::OnceClosure done,
++    bool success) {
++  if (!success) {
++    // The offsets are part of the site data of the profile.
++    failed_data_types_ |= DATA_TYPE_COOKIES;
++  }
++  std::move(done).Run();
++}
++
+ void BrowsingDataRemoverImpl::OnTaskComplete(TracingDataType data_type,
+                                              base::TimeTicks started) {
+   // TODO(brettw) http://crbug.com/305259: This should also observe session
+@@ -1024,6 +1057,8 @@ const char* BrowsingDataRemoverImpl::GetHistogramSuffix(TracingDataType task) {
+       return "PrerenderCache";
+     case TracingDataType::kDownloads:
+       return "Downloads";
++    case TracingDataType::kApproximateLocation:
++      return "ApproximateLocation";
+   }
+ }
+ 
+diff --git a/content/browser/browsing_data/browsing_data_remover_impl.h b/content/browser/browsing_data/browsing_data_remover_impl.h
+--- a/content/browser/browsing_data/browsing_data_remover_impl.h
++++ b/content/browser/browsing_data/browsing_data_remover_impl.h
+@@ -148,7 +148,8 @@ class CONTENT_EXPORT BrowsingDataRemoverImpl
+     kPrefetchCache = 18,
+     kPrerenderCache = 19,
+     kDownloads = 20,
+-    kMaxValue = kDownloads,
++    kApproximateLocation = 21,
++    kMaxValue = kApproximateLocation,
+   };
+   // LINT.ThenChange(//tools/metrics/histograms/metadata/history/enums.xml:BrowsingDataRemoverTasks)
+ 
+@@ -214,6 +215,9 @@ class CONTENT_EXPORT BrowsingDataRemoverImpl
+   // Checks if all tasks have completed, and if so, calls Notify().
+   void OnTaskComplete(TracingDataType data_type, base::TimeTicks started);
+ 
++  // Called when the approximate location offsets were reset.
++  void OnApproximateLocationReset(base::OnceClosure done, bool success);
++
+   // Called when the storage buckets data has been removed.
+   void DidRemoveStorageBuckets(base::OnceClosure callback);
+ 
+diff --git a/content/browser/devtools/protocol/emulation_handler.cc b/content/browser/devtools/protocol/emulation_handler.cc
+--- a/content/browser/devtools/protocol/emulation_handler.cc
++++ b/content/browser/devtools/protocol/emulation_handler.cc
+@@ -7,6 +7,7 @@
+ #include <utility>
+ 
+ #include "base/check_deref.h"
++#include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/notreached.h"
+@@ -17,12 +18,14 @@
+ #include "base/types/expected.h"
+ #include "base/types/expected_macros.h"
+ #include "build/build_config.h"
++#include "components/content_settings/core/common/features.h"
+ #include "components/download/public/common/download_url_parameters.h"
+ #include "content/browser/compute_pressure/web_contents_pressure_manager_proxy.h"
+ #include "content/browser/device_posture/device_posture_provider_impl.h"
+ #include "content/browser/devtools/devtools_agent_host_impl.h"
+ #include "content/browser/devtools/protocol/emulation.h"
+ #include "content/browser/generic_sensor/web_contents_sensor_provider_proxy.h"
++#include "content/browser/geolocation/approximate_location.h"
+ #include "content/browser/idle/idle_manager_impl.h"
+ #include "content/browser/renderer_host/input/touch_emulator_impl.h"
+ #include "content/browser/renderer_host/render_frame_host_impl.h"
+@@ -624,6 +627,11 @@ Response EmulationHandler::SetGeolocationOverride(
+       position->speed = speed.value();
+     }
+     position->timestamp = base::Time::Now();
++    if (base::FeatureList::IsEnabled(
++            content_settings::features::kApproximateGeolocationPermission)) {
++      // Lets the geolocation proxies tell it from a real position.
++      position->is_emulated = true;
++    }
+     if (!device::ValidateGeoposition(*position)) {
+       return Response::ServerError("Invalid geolocation");
+     }
+@@ -636,6 +644,11 @@ Response EmulationHandler::SetGeolocationOverride(
+             /*error_message=*/"", /*error_technical=*/""));
+   }
+   geolocation_context->SetOverride(std::move(override_result));
++  if (base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission)) {
++    // The context has one override, which any session sets or replaces.
++    EmulatedGeolocation::SetActive(GetWebContents(), true);
++  }
+   geolocation_overridden_ = true;
+   return Response::Success();
+ }
+@@ -646,6 +659,11 @@ Response EmulationHandler::ClearGeolocationOverride() {
+ 
+   auto* geolocation_context = GetWebContents()->GetGeolocationContext();
+   geolocation_context->ClearOverride();
++  if (base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission)) {
++    // ... and which any session's clear removes.
++    EmulatedGeolocation::SetActive(GetWebContents(), false);
++  }
+   geolocation_overridden_ = false;
+   return Response::Success();
+ }
+diff --git a/content/browser/geolocation/approximate_location.cc b/content/browser/geolocation/approximate_location.cc
+new file mode 100644
+--- /dev/null
++++ b/content/browser/geolocation/approximate_location.cc
+@@ -0,0 +1,670 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "content/browser/geolocation/approximate_location.h"
++
++#include <algorithm>
++#include <cmath>
++#include <memory>
++#include <numbers>
++#include <string>
++#include <string_view>
++#include <utility>
++
++#include "base/check.h"
++#include "base/feature_list.h"
++#include "base/files/file_util.h"
++#include "base/files/important_file_writer.h"
++#include "base/functional/bind.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/memory/ptr_util.h"
++#include "base/no_destructor.h"
++#include "base/rand_util.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
++#include "base/system/sys_info.h"
++#include "base/task/thread_pool.h"
++#include "base/values.h"
++#include "build/build_config.h"
++#include "components/content_settings/core/common/features.h"
++#include "base/task/sequenced_task_runner.h"
++#include "content/public/browser/browser_context.h"
++#include "content/public/browser/web_contents.h"
++
++#if BUILDFLAG(IS_POSIX)
++#include <time.h>
++#endif
++
++namespace content {
++
++namespace {
++
++// LocationFudger.java: APPROXIMATE_METERS_PER_DEGREE_AT_EQUATOR, MAX_LATITUDE,
++// NEW_WEIGHT (CHANGE_PER_INTERVAL) and OLD_WEIGHT.
++constexpr double kMetersPerDegreeAtEquator = 111000;
++constexpr double kMaxLatitude = 90.0 - (1.0 / kMetersPerDegreeAtEquator);
++constexpr double kNewWeight = 0.03;
++
++double OldWeight() {
++  return std::sqrt(1 - kNewWeight * kNewWeight);
++}
++
++double WrapLatitude(double lat) {
++  if (lat > kMaxLatitude) {
++    lat = kMaxLatitude;
++  }
++  if (lat < -kMaxLatitude) {
++    lat = -kMaxLatitude;
++  }
++  return lat;
++}
++
++double WrapLongitude(double lon) {
++  lon = std::fmod(lon, 360.0);  // Wraps into (-360.0, +360.0), as Java's %.
++  if (lon >= 180.0) {
++    lon -= 360.0;
++  }
++  if (lon < -180.0) {
++    lon += 360.0;
++  }
++  return lon;
++}
++
++double MetersToDegreesLatitude(double distance) {
++  return distance / kMetersPerDegreeAtEquator;
++}
++
++double MetersToDegreesLongitude(double distance, double lat) {
++  const double cos_lat = std::cos(lat * (std::numbers::pi / 180.0));
++  // On top of the pole: a very small value instead of a division by zero.
++  if (cos_lat == 0.0) {
++    return 0.0001;
++  }
++  return distance / kMetersPerDegreeAtEquator / cos_lat;
++}
++
++// Java's Random.nextGaussian() (the polar method), from a secure source.
++double SecureGaussian() {
++  double v1, v2, s;
++  do {
++    v1 = 2 * base::RandDouble() - 1;
++    v2 = 2 * base::RandDouble() - 1;
++    s = v1 * v1 + v2 * v2;
++  } while (s >= 1 || s == 0);
++  return v1 * std::sqrt(-2 * std::log(s) / s);
++}
++
++void FloorTimestamp(device::mojom::Geoposition& position) {
++  position.timestamp = base::Time::FromDeltaSinceWindowsEpoch(
++      position.timestamp.ToDeltaSinceWindowsEpoch().FloorToMultiple(
++          ApproximateLocation::kTimestampGranularity));
++}
++
++const int kUserDataKey = 0;
++constexpr base::FilePath::CharType kOffsetsFileName[] =
++    FILE_PATH_LITERAL("Approximate Location Offsets");
++constexpr char kBootIdKey[] = "boot_id";
++constexpr char kLatitudeKey[] = "latitude_m";
++constexpr char kLongitudeKey[] = "longitude_m";
++constexpr char kNextUpdateKey[] = "next_update_ms";
++// Integral microseconds as a decimal string, so that the fence is restored
++// exactly.
++constexpr char kResetTimeKey[] = "reset_time_us";
++
++// The kernel's identifier of the current boot, or empty. Blocking.
++std::string ReadBootId() {
++#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
++  std::string boot_id;
++  if (base::ReadFileToStringWithMaxSize(
++          base::FilePath(FILE_PATH_LITERAL("/proc/sys/kernel/random/boot_id")),
++          &boot_id, 64)) {
++    return std::string(base::TrimWhitespaceASCII(boot_id, base::TRIM_ALL));
++  }
++#endif
++  return std::string();
++}
++
++const int kEmulatedUserDataKey = 0;
++
++// One sequence for every offsets file, so that the work of an old state and a
++// new one on the same path cannot interleave.
++scoped_refptr<base::SequencedTaskRunner> OffsetsFileTaskRunner() {
++  static base::NoDestructor<scoped_refptr<base::SequencedTaskRunner>> runner(
++      base::ThreadPool::CreateSequencedTaskRunner(
++          {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
++           base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
++  return *runner;
++}
++
++}  // namespace
++
++EmulatedGeolocation::EmulatedGeolocation() = default;
++EmulatedGeolocation::~EmulatedGeolocation() = default;
++
++// static
++void EmulatedGeolocation::SetActive(WebContents* web_contents, bool active) {
++  auto* emulated = static_cast<EmulatedGeolocation*>(
++      web_contents->GetUserData(&kEmulatedUserDataKey));
++  if (!emulated) {
++    auto owned = std::make_unique<EmulatedGeolocation>();
++    emulated = owned.get();
++    web_contents->SetUserData(&kEmulatedUserDataKey, std::move(owned));
++  }
++  const base::TimeDelta now = ApproximateLocation::TimeSinceBoot();
++  emulated->last_change_ = now;
++  if (active) {
++    ++emulated->set_count_;
++  }
++  if (!active) {
++    emulated->fudger_.reset();
++  } else if (!emulated->fudger_) {
++    // A throwaway offset for this override, in memory only.
++    emulated->fudger_ = std::make_unique<LocationFudger>(
++        ApproximateLocation::kAccuracyMeters,
++        base::BindRepeating(&SecureGaussian), std::nullopt, now);
++  }
++}
++
++// static
++bool EmulatedGeolocation::IsActive(WebContents* web_contents) {
++  auto* emulated = static_cast<EmulatedGeolocation*>(
++      web_contents->GetUserData(&kEmulatedUserDataKey));
++  return emulated && emulated->fudger_;
++}
++
++// static
++base::TimeDelta EmulatedGeolocation::LastChange(WebContents* web_contents) {
++  auto* emulated = static_cast<EmulatedGeolocation*>(
++      web_contents->GetUserData(&kEmulatedUserDataKey));
++  return emulated ? emulated->last_change_ : base::TimeDelta();
++}
++
++// static
++uint64_t EmulatedGeolocation::SetCount(WebContents* web_contents) {
++  auto* emulated = static_cast<EmulatedGeolocation*>(
++      web_contents->GetUserData(&kEmulatedUserDataKey));
++  return emulated ? emulated->set_count_ : 0;
++}
++
++// static
++device::mojom::GeopositionPtr EmulatedGeolocation::Blur(
++    WebContents* web_contents,
++    const device::mojom::Geoposition& position) {
++  auto* emulated = static_cast<EmulatedGeolocation*>(
++      web_contents->GetUserData(&kEmulatedUserDataKey));
++  CHECK(emulated && emulated->fudger_);
++  // Emulated positions are not kept, not even by the fudger.
++  device::mojom::GeopositionPtr coarse =
++      emulated->fudger_->CreateCoarseWithoutCache(
++          position, ApproximateLocation::TimeSinceBoot());
++  FloorTimestamp(*coarse);
++  ApproximateLocation::StripProvenance(*coarse);
++  return coarse;
++}
++
++// static
++double LocationFudger::JavaRound(double value) {
++  // Unlike floor(value + 0.5), this does not round a sum first, so the double
++  // just below 0.5 rounds to 0, as in Java. Near a half, `value - floor` is
++  // exact; elsewhere its rounding cannot cross 0.5.
++  const double floor = std::floor(value);
++  return value - floor >= 0.5 ? floor + 1 : floor;
++}
++
++LocationFudger::LocationFudger(double accuracy_m,
++                               GaussianSource gaussian,
++                               std::optional<LocationFudgerOffsets> offsets,
++                               base::TimeDelta now)
++    : accuracy_m_(std::max(accuracy_m, kMinAccuracyMeters)),
++      gaussian_(std::move(gaussian)) {
++  if (offsets) {
++    offsets_ = *offsets;
++  } else {
++    ResetOffsets(now);
++  }
++}
++
++LocationFudger::~LocationFudger() = default;
++
++void LocationFudger::ResetOffsets(base::TimeDelta now) {
++  offsets_.latitude_m = NextRandomOffset();
++  offsets_.longitude_m = NextRandomOffset();
++  offsets_.next_update = now + kOffsetUpdateInterval;
++  cached_fine_.reset();
++  cached_coarse_.reset();
++}
++
++device::mojom::GeopositionPtr LocationFudger::CreateCoarse(
++    const device::mojom::Geoposition& fine,
++    base::TimeDelta now) {
++  if (cached_fine_ && cached_fine_->Equals(fine)) {
++    return cached_coarse_.Clone();
++  }
++  UpdateOffsets(now);
++  device::mojom::GeopositionPtr coarse = Coarsen(fine);
++  cached_fine_ = fine.Clone();
++  cached_coarse_ = coarse.Clone();
++  return coarse;
++}
++
++device::mojom::GeopositionPtr LocationFudger::CreateCoarseWithoutCache(
++    const device::mojom::Geoposition& fine,
++    base::TimeDelta now) {
++  UpdateOffsets(now);
++  return Coarsen(fine);
++}
++
++device::mojom::GeopositionPtr LocationFudger::Coarsen(
++    const device::mojom::Geoposition& fine) const {
++  device::mojom::GeopositionPtr coarse = fine.Clone();
++  // Clear the fields that could leak more detailed location information.
++  coarse->heading = device::mojom::kBadHeading;
++  coarse->speed = device::mojom::kBadSpeed;
++  coarse->altitude = device::mojom::kBadAltitude;
++  coarse->altitude_accuracy = device::mojom::kBadAccuracy;
++  coarse->is_precise = false;
++
++  double latitude = WrapLatitude(coarse->latitude);
++  double longitude = WrapLongitude(coarse->longitude);
++
++  // Add the offsets: longitude first, using the latitude without its offset.
++  longitude +=
++      WrapLongitude(MetersToDegreesLongitude(offsets_.longitude_m, latitude));
++  latitude += WrapLatitude(MetersToDegreesLatitude(offsets_.latitude_m));
++
++  // Snap to the grid. Latitude first, since the longitude granularity depends
++  // on the latitude and so leaks information about it.
++  const double lat_granularity = MetersToDegreesLatitude(accuracy_m_);
++  latitude = WrapLatitude(JavaRound(latitude / lat_granularity) *
++                          lat_granularity);
++  const double lon_granularity =
++      MetersToDegreesLongitude(accuracy_m_, latitude);
++  longitude = WrapLongitude(JavaRound(longitude / lon_granularity) *
++                            lon_granularity);
++
++  coarse->latitude = latitude;
++  coarse->longitude = longitude;
++  coarse->accuracy = std::max(accuracy_m_, coarse->accuracy);
++  return coarse;
++}
++
++bool LocationFudger::UpdateOffsets(base::TimeDelta now) {
++  if (now < offsets_.next_update) {
++    return false;
++  }
++  offsets_.latitude_m =
++      OldWeight() * offsets_.latitude_m + kNewWeight * NextRandomOffset();
++  offsets_.longitude_m =
++      OldWeight() * offsets_.longitude_m + kNewWeight * NextRandomOffset();
++  offsets_.next_update = now + kOffsetUpdateInterval;
++  return true;
++}
++
++double LocationFudger::NextRandomOffset() {
++  return gaussian_.Run() * (accuracy_m_ / 4.0);
++}
++
++// static
++ApproximateLocation* ApproximateLocation::GetOrCreate(
++    BrowserContext* browser_context) {
++  auto* state = static_cast<ApproximateLocation*>(
++      browser_context->GetUserData(&kUserDataKey));
++  if (state) {
++    return state;
++  }
++  base::FilePath offsets_path;
++  if (!browser_context->IsOffTheRecord()) {
++    offsets_path = browser_context->GetPath().Append(kOffsetsFileName);
++  }
++  auto owned = base::WrapUnique(new ApproximateLocation(offsets_path));
++  state = owned.get();
++  browser_context->SetUserData(&kUserDataKey, std::move(owned));
++  return state;
++}
++
++// static
++void ApproximateLocation::ResetForBrowserContext(
++    BrowserContext* browser_context,
++    base::OnceCallback<void(bool)> done) {
++  if (browser_context->IsOffTheRecord()) {
++    // Nothing is stored; the in-memory reset below is all there is. The state
++    // is made if there is none yet, so that it keeps the deletion time.
++    if (base::FeatureList::IsEnabled(
++            content_settings::features::kApproximateGeolocationPermission)) {
++      ApproximateLocation* state = GetOrCreate(browser_context);
++      state->released_.reset();
++      state->reset_time_ = TimeSinceBoot();
++      state->fudger_->ResetOffsets(TimeSinceBoot());
++      state->DropHeld();
++    }
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(std::move(done), true));
++    return;
++  }
++  const base::FilePath path =
++      browser_context->GetPath().Append(kOffsetsFileName);
++  if (!base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission)) {
++    // No state is ever made in this process, so nothing can read the file.
++    OffsetsFileTaskRunner()->PostTaskAndReplyWithResult(
++        FROM_HERE, base::BindOnce(&base::DeleteFile, path), std::move(done));
++    return;
++  }
++  // The file sequence orders this after any read or save in progress, so the
++  // old offsets cannot come back. The reply does not depend on the state.
++  ApproximateLocation* state = GetOrCreate(browser_context);
++  state->released_.reset();
++  state->reset_time_ = TimeSinceBoot();
++  state->DropHeld();
++  if (!state->fudger_) {
++    // The read is still running: delete the file after it; new offsets are
++    // made and saved once the read has been answered.
++    state->reset_while_reading_ = true;
++    OffsetsFileTaskRunner()->PostTaskAndReplyWithResult(
++        FROM_HERE, base::BindOnce(&base::DeleteFile, path), std::move(done));
++    return;
++  }
++  state->fudger_->ResetOffsets(TimeSinceBoot());
++  ++state->offsets_version_;
++  state->Save(std::move(done));
++}
++
++// static
++base::TimeDelta ApproximateLocation::TimeSinceBoot() {
++#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
++  timespec ts;
++  if (clock_gettime(CLOCK_BOOTTIME, &ts) == 0) {
++    return base::TimeDelta::FromTimeSpec(ts);
++  }
++#endif
++  return base::SysInfo::Uptime();
++}
++
++// static
++void ApproximateLocation::StripProvenance(
++    device::mojom::Geoposition& position) {
++  position.measured_since_boot.reset();
++  position.is_last_known = false;
++  position.is_emulated = false;
++}
++
++// static
++ApproximateLocation::StoredOffsets ApproximateLocation::ReadStoredOffsets(
++    const base::FilePath& path) {
++  const std::string boot_id = ReadBootId();
++  std::string data;
++  if (boot_id.empty() ||
++      !base::ReadFileToStringWithMaxSize(path, &data, 4096)) {
++    return std::nullopt;
++  }
++  auto dict = base::JSONReader::ReadDict(data, base::JSON_PARSE_RFC);
++  if (!dict) {
++    return std::nullopt;
++  }
++  const std::string* stored_boot_id = dict->FindString(kBootIdKey);
++  std::optional<double> latitude = dict->FindDouble(kLatitudeKey);
++  std::optional<double> longitude = dict->FindDouble(kLongitudeKey);
++  std::optional<double> next_update = dict->FindDouble(kNextUpdateKey);
++  const std::string* reset_time = dict->FindString(kResetTimeKey);
++  int64_t reset_time_us = 0;
++  // The offsets and the deletion fence are kept for this boot only.
++  if (!stored_boot_id || *stored_boot_id != boot_id || !latitude ||
++      !longitude || !next_update || !reset_time ||
++      !base::StringToInt64(*reset_time, &reset_time_us)) {
++    return std::nullopt;
++  }
++  return StoredRecord{LocationFudgerOffsets{*latitude, *longitude,
++                                            base::Milliseconds(*next_update)},
++                      base::Microseconds(reset_time_us)};
++}
++
++// static
++ApproximateLocation::SaveResult ApproximateLocation::SaveOffsets(
++    const base::FilePath& path,
++    LocationFudgerOffsets offsets,
++    base::TimeDelta reset_time) {
++  SaveResult result;
++  const std::string boot_id = ReadBootId();
++  if (!boot_id.empty()) {
++    base::DictValue dict;
++    dict.Set(kBootIdKey, boot_id);
++    dict.Set(kLatitudeKey, offsets.latitude_m);
++    dict.Set(kLongitudeKey, offsets.longitude_m);
++    dict.Set(kNextUpdateKey, offsets.next_update.InMillisecondsF());
++    dict.Set(kResetTimeKey, base::NumberToString(reset_time.InMicroseconds()));
++    std::optional<std::string> data = base::WriteJson(dict);
++    result.written = data && base::ImportantFileWriter::WriteFileAtomically(
++                                 path, *data, std::string_view());
++  }
++  result.old_gone = result.written || base::DeleteFile(path);
++  return result;
++}
++
++ApproximateLocation::ApproximateLocation(base::FilePath offsets_path)
++    : offsets_path_(std::move(offsets_path)),
++      creation_time_(TimeSinceBoot()) {
++  if (IsIncognito()) {
++    OnOffsetsRead(std::nullopt);
++    return;
++  }
++  OffsetsFileTaskRunner()->PostTaskAndReplyWithResult(
++      FROM_HERE, base::BindOnce(&ApproximateLocation::ReadStoredOffsets,
++                                offsets_path_),
++      base::BindOnce(&ApproximateLocation::OnOffsetsRead,
++                     weak_factory_.GetWeakPtr()));
++}
++
++ApproximateLocation::~ApproximateLocation() {
++  // Waiting clients find no state and answer "position unavailable".
++  weak_factory_.InvalidateWeakPtrs();
++  RunWaiting();
++  NotifyReleaseWaiters(/*dropped=*/false);
++}
++
++bool ApproximateLocation::CanDisclose() const {
++  return fudger_ && (IsIncognito() || saved_version_ == offsets_version_);
++}
++
++bool ApproximateLocation::SaveFailed() const {
++  return fudger_ && saves_in_progress_ == 0 && !CanDisclose();
++}
++
++void ApproximateLocation::RunWhenSettled(base::OnceClosure callback) {
++  waiting_.push_back(std::move(callback));
++  if (!fudger_ || saves_in_progress_ > 0) {
++    return;
++  }
++  if (!CanDisclose()) {
++    // The last save failed: try again for this request.
++    Save(base::DoNothing());
++    return;
++  }
++  RunWaiting();
++}
++
++void ApproximateLocation::OnOffsetsRead(StoredOffsets stored) {
++  const bool cleared_during_read = reset_while_reading_;
++  const bool fresh = !stored || cleared_during_read;
++  reset_while_reading_ = false;
++  // The deletion fence. A clear during the read has recorded its own time,
++  // which is kept. Otherwise the saved one is used; when the regular record is
++  // lost, the creation time, so that no deletion in an earlier browser
++  // process is forgotten. A new incognito profile has had no deletion.
++  if (!cleared_during_read) {
++    if (stored) {
++      reset_time_ = stored->reset_time;
++    } else if (!IsIncognito()) {
++      reset_time_ = creation_time_;
++    }
++  }
++  fudger_.emplace(kAccuracyMeters, base::BindRepeating(&SecureGaussian),
++                  fresh ? std::nullopt
++                        : std::optional<LocationFudgerOffsets>(stored->offsets),
++                  TimeSinceBoot());
++  if (IsIncognito()) {
++    RunWaiting();
++    return;
++  }
++  if (fresh) {
++    // New offsets are used only once saved for this boot.
++    ++offsets_version_;
++    Save(base::DoNothing());
++    return;
++  }
++  // Read back for this boot: saved already.
++  saved_version_ = offsets_version_;
++  RunWaiting();
++}
++
++void ApproximateLocation::Save(base::OnceCallback<void(bool)> done) {
++  CHECK(fudger_);
++  CHECK(!IsIncognito());
++  ++saves_in_progress_;
++  OffsetsFileTaskRunner()->PostTaskAndReplyWithResult(
++      FROM_HERE,
++      base::BindOnce(&ApproximateLocation::SaveOffsets, offsets_path_,
++                     fudger_->offsets(), reset_time_),
++      base::BindOnce(&ApproximateLocation::OnSaved, weak_factory_.GetWeakPtr(),
++                     offsets_version_, std::move(done)));
++}
++
++// static
++void ApproximateLocation::OnSaved(base::WeakPtr<ApproximateLocation> state,
++                                  uint64_t version,
++                                  base::OnceCallback<void(bool)> done,
++                                  SaveResult result) {
++  // `done` runs even when the state is gone: the file work is finished.
++  std::move(done).Run(result.old_gone);
++  if (!state) {
++    return;
++  }
++  --state->saves_in_progress_;
++  // Only the save of the offsets in use permits disclosure.
++  if (result.written && version == state->offsets_version_) {
++    state->saved_version_ = version;
++  }
++  if (state->saves_in_progress_ == 0) {
++    state->RunWaiting();
++    if (!state->CanDisclose()) {
++      // No release can come before a later save works: the clients waiting
++      // for one answer now.
++      state->NotifyReleaseWaiters(/*dropped=*/false);
++    }
++  }
++}
++
++void ApproximateLocation::RunWaiting() {
++  std::vector<base::OnceClosure> waiting;
++  waiting.swap(waiting_);
++  for (base::OnceClosure& callback : waiting) {
++    std::move(callback).Run();
++  }
++}
++
++bool ApproximateLocation::Offer(const device::mojom::Geoposition& position) {
++  CHECK(CanDisclose());
++  CHECK(position.measured_since_boot);
++  // One clock reading for the whole offer, so that the blur cannot cross an
++  // offset deadline that the save check did not see.
++  const base::TimeDelta now = TimeSinceBoot();
++  if (released_ && now - release_time_ < kReleaseInterval) {
++    Hold(position, now);
++    return true;
++  }
++  return Publish(position, now);
++}
++
++void ApproximateLocation::Hold(const device::mojom::Geoposition& position,
++                               base::TimeDelta now) {
++  // The newest throttled fix is released when the throttle ends, so that a
++  // waiting client gets it even if no other fix comes.
++  if (!held_ || *held_->measured_since_boot < *position.measured_since_boot) {
++    held_ = position.Clone();
++  }
++  if (!release_timer_.IsRunning()) {
++    release_timer_.Start(FROM_HERE, release_time_ + kReleaseInterval - now,
++                         base::BindOnce(&ApproximateLocation::OnReleaseTimer,
++                                        base::Unretained(this)));
++  }
++}
++
++bool ApproximateLocation::Publish(const device::mojom::Geoposition& position,
++                                  base::TimeDelta now) {
++  if (fudger_->UpdateOffsets(now) && !IsIncognito()) {
++    // The moved offsets are used only once saved.
++    ++offsets_version_;
++    Save(base::DoNothing());
++    return false;
++  }
++  // Every fix is blurred, also one that Android has already blurred.
++  device::mojom::GeopositionPtr offered = fudger_->CreateCoarse(position, now);
++  FloorTimestamp(*offered);
++  StripProvenance(*offered);
++  released_ = std::move(offered);
++  released_measured_ = *position.measured_since_boot;
++  release_time_ = now;
++  ++release_id_;
++  if (held_ && *held_->measured_since_boot <= released_measured_) {
++    held_.reset();
++  }
++  NotifyReleaseWaiters(/*dropped=*/false);
++  return true;
++}
++
++void ApproximateLocation::OnReleaseTimer() {
++  if (!held_) {
++    return;
++  }
++  if (!CanDisclose()) {
++    RunWhenSettled(base::BindOnce(&ApproximateLocation::AfterTimerSettled,
++                                  weak_factory_.GetWeakPtr()));
++    return;
++  }
++  const device::mojom::GeopositionPtr held = held_.Clone();
++  if (!Publish(*held, TimeSinceBoot())) {
++    // The offsets moved first; they are saved before the release.
++    RunWhenSettled(base::BindOnce(&ApproximateLocation::AfterTimerSettled,
++                                  weak_factory_.GetWeakPtr()));
++  }
++}
++
++void ApproximateLocation::NotifyReleaseWaiters(bool dropped) {
++  // The waiters of this batch are told; one that waits again is added to the
++  // fresh list. A subscription to the old list cancels nothing once it is
++  // gone (CallbackListSubscription holds a weak pointer to it).
++  std::unique_ptr<base::OnceCallbackList<void(bool dropped)>> batch =
++      std::exchange(
++          release_waiters_,
++          std::make_unique<base::OnceCallbackList<void(bool dropped)>>());
++  batch->Notify(dropped);
++}
++
++void ApproximateLocation::DropHeld() {
++  release_timer_.Stop();
++  if (held_) {
++    held_.reset();
++    // The clients waiting for the held fix answer now; a new acquisition
++    // cannot give them a fix measured before the reset.
++    NotifyReleaseWaiters(/*dropped=*/true);
++  }
++}
++
++void ApproximateLocation::AfterTimerSettled() {
++  if (!held_) {
++    return;
++  }
++  if (!CanDisclose()) {
++    // Nothing can be released until a later save works: the waiting clients
++    // answer now.
++    DropHeld();
++    return;
++  }
++  OnReleaseTimer();
++}
++
++base::CallbackListSubscription ApproximateLocation::OnNextRelease(
++    base::OnceCallback<void(bool dropped)> callback) {
++  return release_waiters_->Add(std::move(callback));
++}
++
++}  // namespace content
+diff --git a/content/browser/geolocation/approximate_location.h b/content/browser/geolocation/approximate_location.h
+new file mode 100644
+--- /dev/null
++++ b/content/browser/geolocation/approximate_location.h
+@@ -0,0 +1,290 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#ifndef CONTENT_BROWSER_GEOLOCATION_APPROXIMATE_LOCATION_H_
++#define CONTENT_BROWSER_GEOLOCATION_APPROXIMATE_LOCATION_H_
++
++#include <cstdint>
++#include <memory>
++#include <optional>
++#include <string>
++#include <vector>
++
++#include "base/callback_list.h"
++#include "base/files/file_path.h"
++#include "base/functional/callback.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/memory/weak_ptr.h"
++#include "base/supports_user_data.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
++#include "base/timer/timer.h"
++#include "content/common/content_export.h"
++#include "services/device/public/mojom/geoposition.mojom.h"
++
++namespace content {
++
++class BrowserContext;
++class WebContents;
++
++class LocationFudger;
++
++// The DevTools geolocation override state of a WebContents. It mirrors the
++// WebContents' GeolocationContext, which has one override, set or replaced by
++// any session and cleared by any session. Each set and clear moves the
++// boundary of every geolocation client of the tab. While an override is
++// active, emulated positions for approximate clients are blurred with a
++// throwaway offset of that override, never with the profile's offset.
++class CONTENT_EXPORT EmulatedGeolocation
++    : public base::SupportsUserData::Data {
++ public:
++  static void SetActive(WebContents* web_contents, bool active);
++  static bool IsActive(WebContents* web_contents);
++  // Time since boot of the last set or clear, or zero.
++  static base::TimeDelta LastChange(WebContents* web_contents);
++  // How many overrides were set in the tab. A set drops the device
++  // subscription, and the clear after it subscribes again.
++  static uint64_t SetCount(WebContents* web_contents);
++  // Blurs an emulated position with the throwaway offset. Call only while
++  // active.
++  static device::mojom::GeopositionPtr Blur(
++      WebContents* web_contents,
++      const device::mojom::Geoposition& position);
++
++  EmulatedGeolocation();
++  ~EmulatedGeolocation() override;
++
++ private:
++  base::TimeDelta last_change_;
++  uint64_t set_count_ = 0;
++  std::unique_ptr<LocationFudger> fudger_;
++};
++
++// The random offset of a LocationFudger, in meters, and when it moves next, as
++// time since boot.
++struct LocationFudgerOffsets {
++  double latitude_m = 0;
++  double longitude_m = 0;
++  base::TimeDelta next_update;
++};
++
++// The grid variant of AOSP LocationFudger (frameworks/base,
++// services/core/java/com/android/server/location/fudger/LocationFudger.java,
++// blob 44eb9063b44e), which Android applies for apps that hold only
++// approximate location: a random offset that moves slowly, then a grid.
++class CONTENT_EXPORT LocationFudger {
++ public:
++  // Returns a standard normal value.
++  using GaussianSource = base::RepeatingCallback<double()>;
++
++  static constexpr double kMinAccuracyMeters = 200;
++  static constexpr base::TimeDelta kOffsetUpdateInterval = base::Hours(1);
++
++  // Java's Math.round() for a finite double: the nearest integer, ties toward
++  // positive infinity.
++  static double JavaRound(double value);
++
++  // `now` is the time since boot. Starts from `offsets` if given, else from
++  // new random offsets.
++  LocationFudger(double accuracy_m,
++                 GaussianSource gaussian,
++                 std::optional<LocationFudgerOffsets> offsets,
++                 base::TimeDelta now);
++  LocationFudger(const LocationFudger&) = delete;
++  LocationFudger& operator=(const LocationFudger&) = delete;
++  ~LocationFudger();
++
++  // Replaces the offsets with new random ones.
++  void ResetOffsets(base::TimeDelta now);
++
++  // Moves the offsets one step when they are due. Returns whether they moved.
++  bool UpdateOffsets(base::TimeDelta now);
++
++  // Returns a coarse copy of `fine`. Moves the offsets first when they are
++  // due. The same input gives the same output.
++  device::mojom::GeopositionPtr CreateCoarse(
++      const device::mojom::Geoposition& fine,
++      base::TimeDelta now);
++
++  // As CreateCoarse(), but keeps no copy of the input or the output.
++  device::mojom::GeopositionPtr CreateCoarseWithoutCache(
++      const device::mojom::Geoposition& fine,
++      base::TimeDelta now);
++
++  const LocationFudgerOffsets& offsets() const { return offsets_; }
++
++ private:
++  double NextRandomOffset();
++  // The grid computation of createCoarse(), with the current offsets.
++  device::mojom::GeopositionPtr Coarsen(
++      const device::mojom::Geoposition& fine) const;
++
++  const double accuracy_m_;
++  const GaussianSource gaussian_;
++  LocationFudgerOffsets offsets_;
++  device::mojom::GeopositionPtr cached_fine_;
++  device::mojom::GeopositionPtr cached_coarse_;
++};
++
++// The state of one browser context for its clients allowed only approximate
++// location while approximate location is on: every fix is blurred with this
++// context's offset (whatever Android's precision label says), at most one new
++// position is released per kReleaseInterval, and that release, with the time
++// its fix was measured, serves cached reads. Clients allowed precise location
++// keep nothing here. The regular profile's offset must be saved for this boot
++// before it is used: if the boot cannot be identified or the save fails,
++// nothing is disclosed until a later save works. An incognito profile keeps
++// its own offset in memory, and it is gone with the profile. All offsets file
++// work runs on one sequence.
++class CONTENT_EXPORT ApproximateLocation
++    : public base::SupportsUserData::Data {
++ public:
++  static constexpr double kAccuracyMeters = 2000;
++  // As the provider's approximate throttle before Cromite moved it here.
++  static constexpr base::TimeDelta kReleaseInterval = base::Minutes(15);
++  // The timestamp of a released approximate position is rounded down to this.
++  static constexpr base::TimeDelta kTimestampGranularity = base::Minutes(1);
++
++  // Returns the state of `browser_context`, created on first use.
++  static ApproximateLocation* GetOrCreate(BrowserContext* browser_context);
++
++  // After a full deletion of site data: new offsets, no release, and fixes
++  // measured at or before now are not used. With the feature off, only the
++  // offsets file is deleted. `done` runs on this sequence once the old offsets
++  // can no longer be read back, with false if neither replacing nor deleting
++  // the file worked.
++  static void ResetForBrowserContext(BrowserContext* browser_context,
++                                     base::OnceCallback<void(bool)> done);
++
++  // Time since boot, including time asleep.
++  static base::TimeDelta TimeSinceBoot();
++
++  // Removes every browser-only provenance field before a position goes to a
++  // page.
++  static void StripProvenance(device::mojom::Geoposition& position);
++
++  ApproximateLocation(const ApproximateLocation&) = delete;
++  ApproximateLocation& operator=(const ApproximateLocation&) = delete;
++  ~ApproximateLocation() override;
++
++  base::WeakPtr<ApproximateLocation> GetWeakPtr() {
++    return weak_factory_.GetWeakPtr();
++  }
++
++  // Whether the offsets in use may be disclosed: read and, for the regular
++  // profile, saved for this boot.
++  bool CanDisclose() const;
++  // Runs `callback` once no read or save is in progress; at once if none is.
++  // Starts a new save when the last one failed. The callback checks
++  // CanDisclose() again.
++  void RunWhenSettled(base::OnceClosure callback);
++
++  // Offers a fix measured after the client's boundary for an approximate
++  // client. Returns false, releasing nothing, when the offsets first have to
++  // move and be saved; the caller waits with RunWhenSettled(). Otherwise a new
++  // position is released, blurred, when none was released within
++  // kReleaseInterval, and the waiting clients are told. Within the interval
++  // the newest such fix is held and released when the interval ends.
++  bool Offer(const device::mojom::Geoposition& position);
++
++  // The last released position, or null, and when its fix was measured.
++  const device::mojom::Geoposition* released() const {
++    return released_.get();
++  }
++  base::TimeDelta released_measured() const { return released_measured_; }
++  // Whether a throttled fix is held for the next release.
++  bool has_held() const { return !!held_; }
++  // Changes with each release.
++  uint64_t release_id() const { return release_id_; }
++  // Runs `callback` at the next release, unless the subscription is dropped.
++  // `dropped` is true when a reset dropped the fix held for that release.
++  base::CallbackListSubscription OnNextRelease(
++      base::OnceCallback<void(bool dropped)> callback);
++
++  // Fixes measured at or before this time since boot are not used: the last
++  // full deletion. It is saved with the offsets. A regular state without a
++  // saved record starts it at its creation, so no earlier deletion is
++  // forgotten; an incognito clear records it even before the first binding.
++  base::TimeDelta reset_time() const { return reset_time_; }
++
++  // Whether no read or save is in progress and the offsets in use may not be
++  // disclosed: the last save failed.
++  bool SaveFailed() const;
++
++  const LocationFudgerOffsets* offsets_for_testing() const {
++    return fudger_ ? &fudger_->offsets() : nullptr;
++  }
++
++ private:
++  // What is stored for this boot, if anything: the offsets and the time of
++  // the last full deletion.
++  struct StoredRecord {
++    LocationFudgerOffsets offsets;
++    base::TimeDelta reset_time;
++  };
++  using StoredOffsets = std::optional<StoredRecord>;
++  // What a save did: wrote the offsets for this boot, and whether the old
++  // file is gone (written over or deleted).
++  struct SaveResult {
++    bool written = false;
++    bool old_gone = false;
++  };
++
++  // Run on the file sequence.
++  static StoredOffsets ReadStoredOffsets(const base::FilePath& path);
++  static SaveResult SaveOffsets(const base::FilePath& path,
++                                LocationFudgerOffsets offsets,
++                                base::TimeDelta reset_time);
++
++  explicit ApproximateLocation(base::FilePath offsets_path);
++
++  bool IsIncognito() const { return offsets_path_.empty(); }
++  void OnOffsetsRead(StoredOffsets stored);
++  // Saves the current offsets; `done` gets whether the old file is gone.
++  void Save(base::OnceCallback<void(bool)> done);
++  static void OnSaved(base::WeakPtr<ApproximateLocation> state,
++                      uint64_t version,
++                      base::OnceCallback<void(bool)> done,
++                      SaveResult result);
++  void RunWaiting();
++  void Hold(const device::mojom::Geoposition& position, base::TimeDelta now);
++  bool Publish(const device::mojom::Geoposition& position,
++               base::TimeDelta now);
++  void OnReleaseTimer();
++  void AfterTimerSettled();
++  void DropHeld();
++  void NotifyReleaseWaiters(bool dropped);
++
++  // Empty for an incognito profile.
++  const base::FilePath offsets_path_;
++  // The fence for a regular profile without a saved record.
++  const base::TimeDelta creation_time_;
++  std::optional<LocationFudger> fudger_;
++  // Changes with every new offsets; the save of `offsets_version_` permits
++  // disclosure.
++  uint64_t offsets_version_ = 0;
++  uint64_t saved_version_ = 0;
++  int saves_in_progress_ = 0;
++  bool reset_while_reading_ = false;
++  std::vector<base::OnceClosure> waiting_;
++
++  device::mojom::GeopositionPtr released_;
++  base::TimeDelta released_measured_;
++  base::TimeDelta release_time_;
++  uint64_t release_id_ = 0;
++  // Replaced at each notification, so that a client that waits again during
++  // one joins the next.
++  std::unique_ptr<base::OnceCallbackList<void(bool dropped)>>
++      release_waiters_ =
++          std::make_unique<base::OnceCallbackList<void(bool dropped)>>();
++  // The newest fix offered while throttled, and the one timer that releases
++  // it when the throttle ends.
++  device::mojom::GeopositionPtr held_;
++  base::OneShotTimer release_timer_;
++  base::TimeDelta reset_time_;
++
++  base::WeakPtrFactory<ApproximateLocation> weak_factory_{this};
++};
++
++}  // namespace content
++
++#endif  // CONTENT_BROWSER_GEOLOCATION_APPROXIMATE_LOCATION_H_
+diff --git a/content/browser/geolocation/approximate_location_unittest.cc b/content/browser/geolocation/approximate_location_unittest.cc
+new file mode 100644
+--- /dev/null
++++ b/content/browser/geolocation/approximate_location_unittest.cc
+@@ -0,0 +1,560 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "content/browser/geolocation/approximate_location.h"
++
++#include <algorithm>
++#include <cmath>
++#include <initializer_list>
++#include <numbers>
++#include <optional>
++#include <string>
++#include <utility>
++
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/strings/string_util.h"
++#include "base/test/scoped_feature_list.h"
++#include "base/test/test_future.h"
++#include "base/time/time.h"
++#include "components/content_settings/core/common/features.h"
++#include "content/public/test/browser_task_environment.h"
++#include "content/public/test/test_browser_context.h"
++#include "testing/gtest/include/gtest/gtest.h"
++
++namespace content {
++
++namespace {
++
++constexpr double kAccuracy = 2000;
++constexpr double kMetersPerDegree = 111000;
++
++device::mojom::GeopositionPtr Fix(double latitude, double longitude) {
++  auto fix = device::mojom::Geoposition::New();
++  fix->latitude = latitude;
++  fix->longitude = longitude;
++  fix->accuracy = 5;
++  fix->altitude = 34;
++  fix->altitude_accuracy = 3;
++  fix->heading = 90;
++  fix->speed = 1.5;
++  fix->timestamp = base::Time::FromSecondsSinceUnixEpoch(1795819503.681);
++  fix->is_precise = true;
++  fix->measured_since_boot = base::Seconds(100);
++  return fix;
++}
++
++// Returns the same value each time, so that the offsets are known.
++LocationFudger::GaussianSource Constant(double value) {
++  return base::BindRepeating([](double v) { return v; }, value);
++}
++
++// As Java's Math.toRadians(): one multiplication by pi / 180.
++double Cos(double degrees) {
++  return std::cos(degrees * (std::numbers::pi / 180));
++}
++
++// LocationFudger.createCoarse() written out from the AOSP source, for known
++// offsets.
++std::pair<double, double> AospCoarse(double lat,
++                                     double lon,
++                                     double lat_offset_m,
++                                     double lon_offset_m) {
++  const double max_lat = 90.0 - 1.0 / kMetersPerDegree;
++  auto wrap_lat = [&](double v) { return std::clamp(v, -max_lat, max_lat); };
++  auto wrap_lon = [](double v) {
++    v = std::fmod(v, 360.0);
++    if (v >= 180.0) {
++      v -= 360.0;
++    }
++    if (v < -180.0) {
++      v += 360.0;
++    }
++    return v;
++  };
++  auto to_lon_degrees = [](double meters, double at_lat) {
++    const double c = Cos(at_lat);
++    return c == 0.0 ? 0.0001 : meters / kMetersPerDegree / c;
++  };
++  lat = wrap_lat(lat);
++  lon = wrap_lon(lon);
++  lon += wrap_lon(to_lon_degrees(lon_offset_m, lat));
++  lat += wrap_lat(lat_offset_m / kMetersPerDegree);
++  const double lat_step = kAccuracy / kMetersPerDegree;
++  lat = wrap_lat(LocationFudger::JavaRound(lat / lat_step) * lat_step);
++  const double lon_step = to_lon_degrees(kAccuracy, lat);
++  lon = wrap_lon(LocationFudger::JavaRound(lon / lon_step) * lon_step);
++  return {lat, lon};
++}
++
++TEST(LocationFudgerTest, JavaRoundMatchesMathRound) {
++  const double below_half = std::nextafter(0.5, 0.0);
++  EXPECT_EQ(LocationFudger::JavaRound(below_half), 0);
++  EXPECT_EQ(LocationFudger::JavaRound(0.5), 1);
++  EXPECT_EQ(LocationFudger::JavaRound(-0.5), 0);
++  EXPECT_EQ(LocationFudger::JavaRound(std::nextafter(-0.5, -1.0)), -1);
++  EXPECT_EQ(LocationFudger::JavaRound(2.5), 3);
++  EXPECT_EQ(LocationFudger::JavaRound(-2.5), -2);
++  EXPECT_EQ(LocationFudger::JavaRound(-1e-20), 0);
++  EXPECT_EQ(LocationFudger::JavaRound(4503599627370497.0), 4503599627370497.0);
++}
++
++TEST(LocationFudgerTest, MatchesAospWithKnownOffsets) {
++  const LocationFudgerOffsets offsets{1000, 1500, base::Hours(9)};
++  for (auto [lat, lon] : std::initializer_list<std::pair<double, double>>{
++           {52.520008, 13.404954},
++           {60, 10},
++           {-33.86, 151.21},
++           {89.9999, 10},
++           {-89.9999, -10},
++           {0, 179.999},
++           {0, -179.999},
++           {10, 180},
++           {10, 540}}) {
++    LocationFudger fudger(kAccuracy, Constant(0), offsets, base::Hours(1));
++    auto coarse = fudger.CreateCoarse(*Fix(lat, lon), base::Hours(1));
++    auto [want_lat, want_lon] = AospCoarse(lat, lon, 1000, 1500);
++    EXPECT_DOUBLE_EQ(coarse->latitude, want_lat) << lat << "," << lon;
++    EXPECT_DOUBLE_EQ(coarse->longitude, want_lon) << lat << "," << lon;
++    EXPECT_GE(coarse->longitude, -180.0);
++    EXPECT_LT(coarse->longitude, 180.0);
++  }
++}
++
++TEST(LocationFudgerTest, ClearsDetailAndKeepsTime) {
++  LocationFudger fudger(kAccuracy, Constant(0), std::nullopt, base::Hours(5));
++  auto coarse = fudger.CreateCoarse(*Fix(52.52, 13.40), base::Hours(5));
++  EXPECT_EQ(coarse->accuracy, kAccuracy);
++  EXPECT_EQ(coarse->altitude, device::mojom::kBadAltitude);
++  EXPECT_EQ(coarse->altitude_accuracy, device::mojom::kBadAccuracy);
++  EXPECT_EQ(coarse->heading, device::mojom::kBadHeading);
++  EXPECT_EQ(coarse->speed, device::mojom::kBadSpeed);
++  EXPECT_FALSE(coarse->is_precise);
++  EXPECT_EQ(coarse->timestamp, Fix(52.52, 13.40)->timestamp);
++}
++
++TEST(LocationFudgerTest, AccuracyFloorAndKeptWorseAccuracy) {
++  LocationFudger fudger(50, Constant(0), std::nullopt, base::TimeDelta());
++  auto fix = Fix(10, 10);
++  fix->accuracy = 3000;
++  EXPECT_EQ(fudger.CreateCoarse(*fix, base::TimeDelta())->accuracy, 3000);
++  fix->accuracy = 5;
++  EXPECT_EQ(fudger.CreateCoarse(*fix, base::TimeDelta())->accuracy, 200);
++}
++
++TEST(LocationFudgerTest, OffsetsAreAQuarterOfTheAccuracyPerUnit) {
++  LocationFudger fudger(kAccuracy, Constant(1), std::nullopt,
++                        base::TimeDelta());
++  EXPECT_EQ(fudger.offsets().latitude_m, kAccuracy / 4);
++  EXPECT_EQ(fudger.offsets().longitude_m, kAccuracy / 4);
++  EXPECT_EQ(fudger.offsets().next_update, base::Hours(1));
++}
++
++TEST(LocationFudgerTest, OffsetsMoveOnceAfterEachInterval) {
++  LocationFudger fudger(kAccuracy, Constant(1), std::nullopt,
++                        base::TimeDelta());
++  const double start = fudger.offsets().latitude_m;
++  fudger.CreateCoarse(*Fix(1, 1), base::Minutes(59));
++  EXPECT_EQ(fudger.offsets().latitude_m, start);
++  // Ten hours late: one step only, no catch-up.
++  fudger.CreateCoarse(*Fix(2, 2), base::Hours(10));
++  const double step = std::sqrt(1 - 0.03 * 0.03) * start + 0.03 * start;
++  EXPECT_DOUBLE_EQ(fudger.offsets().latitude_m, step);
++  EXPECT_EQ(fudger.offsets().next_update, base::Hours(11));
++}
++
++TEST(LocationFudgerTest, SameInputSameOutput) {
++  LocationFudger fudger(kAccuracy, Constant(1), std::nullopt,
++                        base::TimeDelta());
++  auto first = fudger.CreateCoarse(*Fix(48.85, 2.35), base::TimeDelta());
++  auto again = fudger.CreateCoarse(*Fix(48.85, 2.35), base::Hours(3));
++  EXPECT_TRUE(first->Equals(*again));
++}
++
++TEST(LocationFudgerTest, RestoredOffsetsAreUsed) {
++  LocationFudger fudger(kAccuracy, Constant(1),
++                        LocationFudgerOffsets{123, -45, base::Hours(7)},
++                        base::Hours(2));
++  EXPECT_EQ(fudger.offsets().latitude_m, 123);
++  EXPECT_EQ(fudger.offsets().longitude_m, -45);
++  fudger.ResetOffsets(base::Hours(2));
++  EXPECT_EQ(fudger.offsets().latitude_m, kAccuracy / 4);
++  EXPECT_EQ(fudger.offsets().next_update, base::Hours(3));
++}
++
++TEST(LocationFudgerTest, CreateCoarseWithoutCacheKeepsNothing) {
++  LocationFudger fudger(kAccuracy, Constant(1), std::nullopt,
++                        base::TimeDelta());
++  const double start = fudger.offsets().latitude_m;
++  fudger.CreateCoarseWithoutCache(*Fix(48.85, 2.35), base::TimeDelta());
++  // The same input later is computed again, not returned from a cache, so
++  // the due offsets move.
++  fudger.CreateCoarseWithoutCache(*Fix(48.85, 2.35), base::Hours(3));
++  EXPECT_NE(fudger.offsets().latitude_m, start);
++}
++
++class ApproximateLocationTest : public testing::Test {
++ protected:
++  ApproximateLocationTest() {
++    feature_list_.InitAndEnableFeature(
++        content_settings::features::kApproximateGeolocationPermission);
++  }
++
++  ApproximateLocation* State(BrowserContext* browser_context) {
++    ApproximateLocation* state =
++        ApproximateLocation::GetOrCreate(browser_context);
++    task_environment_.RunUntilIdle();
++    return state;
++  }
++
++  // The regular state, once its offsets are saved for this boot; null when
++  // the boot cannot be identified here, so nothing may be disclosed.
++  ApproximateLocation* SavedState() {
++    ApproximateLocation* state = State(&browser_context_);
++    return state->CanDisclose() ? state : nullptr;
++  }
++
++  base::FilePath OffsetsFile() {
++    return browser_context_.GetPath().Append(
++        FILE_PATH_LITERAL("Approximate Location Offsets"));
++  }
++
++  base::test::ScopedFeatureList feature_list_;
++  BrowserTaskEnvironment task_environment_;
++  TestBrowserContext browser_context_;
++};
++
++TEST_F(ApproximateLocationTest, ReleasesBlurredPositionsAtMostEveryInterval) {
++  ApproximateLocation* state = SavedState();
++  if (!state) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  ASSERT_TRUE(state->Offer(*Fix(52.52, 13.40)));
++  ASSERT_TRUE(state->released());
++  EXPECT_FALSE(state->released()->is_precise);
++  EXPECT_EQ(state->released()->accuracy, ApproximateLocation::kAccuracyMeters);
++  EXPECT_EQ(state->released_measured(), base::Seconds(100));
++  // Rounded down to the minute.
++  EXPECT_EQ(state->released()->timestamp,
++            base::Time::FromSecondsSinceUnixEpoch(1795819500));
++  const uint64_t id = state->release_id();
++  state->Offer(*Fix(52.60, 13.50));
++  EXPECT_EQ(state->release_id(), id);
++}
++
++TEST_F(ApproximateLocationTest, AndroidBlurredPositionIsBlurredAgain) {
++  ApproximateLocation* state = SavedState();
++  if (!state) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  auto fix = Fix(52.52, 13.40);
++  fix->is_precise = false;
++  fix->accuracy = 2500;
++  ASSERT_TRUE(state->Offer(*fix));
++  ASSERT_TRUE(state->released());
++  // The profile grid applies whatever Android's label says.
++  const double lat_step = kAccuracy / kMetersPerDegree;
++  const double steps = state->released()->latitude / lat_step;
++  EXPECT_NEAR(steps, std::round(steps), 1e-6);
++  EXPECT_EQ(state->released()->accuracy, 2500);
++  EXPECT_EQ(state->released()->timestamp,
++            base::Time::FromSecondsSinceUnixEpoch(1795819500));
++}
++
++TEST_F(ApproximateLocationTest, ANewReleaseWakesWaitingClients) {
++  ApproximateLocation* state = SavedState();
++  if (!state) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  bool woken = false;
++  base::CallbackListSubscription subscription = state->OnNextRelease(
++      base::BindOnce([](bool* woken, bool) { *woken = true; }, &woken));
++  state->Offer(*Fix(52.52, 13.40));
++  EXPECT_TRUE(woken);
++}
++
++TEST_F(ApproximateLocationTest, NewOffsetsAreDisclosedOnlyOnceSaved) {
++  ApproximateLocation* state =
++      ApproximateLocation::GetOrCreate(&browser_context_);
++  bool settled = false;
++  state->RunWhenSettled(base::BindOnce([](bool* settled) { *settled = true; },
++                                       &settled));
++  EXPECT_FALSE(settled);
++  EXPECT_FALSE(state->CanDisclose());
++  task_environment_.RunUntilIdle();
++  EXPECT_TRUE(settled);
++  // Disclosure is allowed exactly when the offsets in use are on disk.
++  EXPECT_EQ(state->CanDisclose(), base::PathExists(OffsetsFile()));
++  if (state->CanDisclose()) {
++    TestBrowserContext restarted(browser_context_.GetPath());
++    EXPECT_EQ(State(&restarted)->offsets_for_testing()->latitude_m,
++              state->offsets_for_testing()->latitude_m);
++  }
++}
++
++TEST_F(ApproximateLocationTest, ResetDuringStartupDisclosesOnlySavedOffsets) {
++  ApproximateLocation* state =
++      ApproximateLocation::GetOrCreate(&browser_context_);
++  // The clear comes while the offsets are being read.
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&browser_context_,
++                                              done.GetCallback());
++  const base::TimeDelta cleared_by = ApproximateLocation::TimeSinceBoot();
++  EXPECT_FALSE(state->CanDisclose());
++  ASSERT_TRUE(done.Wait());
++  task_environment_.RunUntilIdle();
++  // The read completing later keeps the deletion time.
++  EXPECT_LE(state->reset_time(), cleared_by);
++  if (!state->CanDisclose()) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  // What may be disclosed is what a restart reads back.
++  TestBrowserContext restarted(browser_context_.GetPath());
++  EXPECT_EQ(State(&restarted)->offsets_for_testing()->latitude_m,
++            state->offsets_for_testing()->latitude_m);
++}
++
++TEST_F(ApproximateLocationTest, ReleasesCarryNoProvenance) {
++  ApproximateLocation* state = SavedState();
++  if (!state) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  auto fix = Fix(52.52, 13.40);
++  fix->is_last_known = true;
++  fix->is_emulated = true;
++  state->Offer(*fix);
++  ASSERT_TRUE(state->released());
++  EXPECT_FALSE(state->released()->measured_since_boot);
++  EXPECT_FALSE(state->released()->is_last_known);
++  EXPECT_FALSE(state->released()->is_emulated);
++}
++
++TEST_F(ApproximateLocationTest, ResetDropsTheReleaseAndMovesTheOffsets) {
++  ApproximateLocation* state = SavedState();
++  if (!state) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  state->Offer(*Fix(52.52, 13.40));
++  const LocationFudgerOffsets before = *state->offsets_for_testing();
++  const base::TimeDelta reset_after = ApproximateLocation::TimeSinceBoot();
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&browser_context_,
++                                              done.GetCallback());
++  EXPECT_FALSE(state->released());
++  EXPECT_GE(state->reset_time(), reset_after);
++  EXPECT_NE(state->offsets_for_testing()->latitude_m, before.latitude_m);
++  // Done only once the file holds the new offsets or is gone: a restart now
++  // cannot read the old ones back.
++  EXPECT_TRUE(done.Get());
++  TestBrowserContext restarted(browser_context_.GetPath());
++  EXPECT_NE(State(&restarted)->offsets_for_testing()->latitude_m,
++            before.latitude_m);
++}
++
++TEST_F(ApproximateLocationTest, TheDeletionFenceSurvivesARestart) {
++  ApproximateLocation* state = SavedState();
++  if (!state) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&browser_context_,
++                                              done.GetCallback());
++  EXPECT_TRUE(done.Get());
++  const base::TimeDelta fence = state->reset_time();
++  TestBrowserContext restarted(browser_context_.GetPath());
++  EXPECT_EQ(State(&restarted)->reset_time(), fence);
++}
++
++TEST_F(ApproximateLocationTest, IncognitoClearBeforeTheFirstBindingIsKept) {
++  TestBrowserContext incognito;
++  incognito.set_is_off_the_record(true);
++  const base::TimeDelta before = ApproximateLocation::TimeSinceBoot();
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&incognito, done.GetCallback());
++  const base::TimeDelta after = ApproximateLocation::TimeSinceBoot();
++  EXPECT_TRUE(done.Get());
++  // The deletion time itself, not the first binding's.
++  const base::TimeDelta fence =
++      ApproximateLocation::GetOrCreate(&incognito)->reset_time();
++  EXPECT_GE(fence, before);
++  EXPECT_LE(fence, after);
++}
++
++TEST_F(ApproximateLocationTest, ANewRegularStateWithoutARecordIsFenced) {
++  const base::TimeDelta before = ApproximateLocation::TimeSinceBoot();
++  ApproximateLocation* state =
++      ApproximateLocation::GetOrCreate(&browser_context_);
++  const base::TimeDelta created_by = ApproximateLocation::TimeSinceBoot();
++  task_environment_.RunUntilIdle();
++  // Fenced at its creation, not when the read completed.
++  EXPECT_GE(state->reset_time(), before);
++  EXPECT_LE(state->reset_time(), created_by);
++}
++
++TEST_F(ApproximateLocationTest, TheDeletionFenceIsStoredExactly) {
++  std::string boot_id;
++  if (!base::ReadFileToString(
++          base::FilePath(FILE_PATH_LITERAL("/proc/sys/kernel/random/boot_id")),
++          &boot_id)) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  boot_id = std::string(base::TrimWhitespaceASCII(boot_id, base::TRIM_ALL));
++  // 1049624576 us does not survive a round trip through double milliseconds.
++  const std::string record =
++      R"({"boot_id":")" + boot_id +
++      R"(","latitude_m":1,"longitude_m":2,"next_update_ms":1000,)"
++      R"("reset_time_us":"1049624576"})";
++  ASSERT_TRUE(base::WriteFile(OffsetsFile(), record));
++  EXPECT_EQ(State(&browser_context_)->reset_time(),
++            base::Microseconds(1049624576));
++}
++
++TEST_F(ApproximateLocationTest, ResetBeforeTheReadKeepsNoStoredOffsets) {
++  const LocationFudgerOffsets stored =
++      *State(&browser_context_)->offsets_for_testing();
++  // A new browser process on the same profile; the clear comes before the
++  // stored offsets were read.
++  TestBrowserContext restarted(browser_context_.GetPath());
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&restarted, done.GetCallback());
++  // Done once the stored offsets are deleted, after the read.
++  EXPECT_TRUE(done.Get());
++  task_environment_.RunUntilIdle();
++  ApproximateLocation* state = ApproximateLocation::GetOrCreate(&restarted);
++  ASSERT_TRUE(state->offsets_for_testing());
++  EXPECT_NE(state->offsets_for_testing()->latitude_m, stored.latitude_m);
++}
++
++TEST_F(ApproximateLocationTest, OffsetsSurviveARestartInTheSameBoot) {
++  const LocationFudgerOffsets stored =
++      *State(&browser_context_)->offsets_for_testing();
++  TestBrowserContext restarted(browser_context_.GetPath());
++  const LocationFudgerOffsets* read = State(&restarted)->offsets_for_testing();
++  ASSERT_TRUE(read);
++  if (!base::PathExists(OffsetsFile())) {
++    GTEST_SKIP() << "The boot identifier cannot be read here.";
++  }
++  EXPECT_EQ(read->latitude_m, stored.latitude_m);
++  EXPECT_EQ(read->longitude_m, stored.longitude_m);
++  EXPECT_EQ(read->next_update, stored.next_update);
++}
++
++TEST_F(ApproximateLocationTest, OffsetsOfAnotherBootAreNotUsed) {
++  ASSERT_TRUE(base::WriteFile(
++      OffsetsFile(),
++      R"({"boot_id":"not-this-boot","latitude_m":123,"longitude_m":-45,)"
++      R"("next_update_ms":1000})"));
++  const LocationFudgerOffsets* read =
++      State(&browser_context_)->offsets_for_testing();
++  ASSERT_TRUE(read);
++  EXPECT_NE(read->latitude_m, 123);
++}
++
++TEST_F(ApproximateLocationTest, IncognitoHasItsOwnStateInMemory) {
++  TestBrowserContext incognito;
++  incognito.set_is_off_the_record(true);
++  ApproximateLocation* incognito_state =
++      ApproximateLocation::GetOrCreate(&incognito);
++  // Ready at once: nothing is read from disk or saved.
++  EXPECT_TRUE(incognito_state->CanDisclose());
++  EXPECT_NE(State(&browser_context_), incognito_state);
++  incognito_state->Offer(*Fix(52.52, 13.40));
++  EXPECT_FALSE(State(&browser_context_)->released());
++  EXPECT_FALSE(base::PathExists(incognito.GetPath().Append(
++      FILE_PATH_LITERAL("Approximate Location Offsets"))));
++}
++
++// The release throttle with mock time, on an incognito profile, whose
++// offsets are never saved, so that no boot identifier is needed.
++class ApproximateLocationThrottleTest : public testing::Test {
++ protected:
++  ApproximateLocationThrottleTest() {
++    feature_list_.InitAndEnableFeature(
++        content_settings::features::kApproximateGeolocationPermission);
++    incognito_.set_is_off_the_record(true);
++  }
++
++  device::mojom::GeopositionPtr FixAt(double latitude, int seconds) {
++    auto fix = Fix(latitude, 13.40);
++    fix->measured_since_boot = base::Seconds(seconds);
++    return fix;
++  }
++
++  base::test::ScopedFeatureList feature_list_;
++  BrowserTaskEnvironment task_environment_{
++      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
++  TestBrowserContext incognito_;
++};
++
++TEST_F(ApproximateLocationThrottleTest, AHeldFixIsReleasedWhenTheThrottleEnds) {
++  ApproximateLocation* state = ApproximateLocation::GetOrCreate(&incognito_);
++  ASSERT_TRUE(state->Offer(*FixAt(52.52, 100)));
++  const uint64_t first = state->release_id();
++  // Throttled: held, not released.
++  ASSERT_TRUE(state->Offer(*FixAt(48.85, 200)));
++  EXPECT_EQ(state->release_id(), first);
++  bool woken = false;
++  base::CallbackListSubscription subscription = state->OnNextRelease(
++      base::BindOnce([](bool* woken, bool) { *woken = true; }, &woken));
++  task_environment_.FastForwardBy(ApproximateLocation::kReleaseInterval +
++                                  base::Seconds(1));
++  EXPECT_TRUE(woken);
++  EXPECT_NE(state->release_id(), first);
++  EXPECT_EQ(state->released_measured(), base::Seconds(200));
++}
++
++TEST_F(ApproximateLocationThrottleTest, TheNewestHeldFixWinsWithOneTimer) {
++  ApproximateLocation* state = ApproximateLocation::GetOrCreate(&incognito_);
++  ASSERT_TRUE(state->Offer(*FixAt(52.52, 100)));
++  const uint64_t first = state->release_id();
++  state->Offer(*FixAt(48.85, 300));
++  state->Offer(*FixAt(40.41, 200));  // Older than the held one: ignored.
++  state->Offer(*FixAt(41.90, 400));
++  task_environment_.FastForwardBy(ApproximateLocation::kReleaseInterval +
++                                  base::Seconds(1));
++  EXPECT_EQ(state->release_id(), first + 1);
++  EXPECT_EQ(state->released_measured(), base::Seconds(400));
++  // Nothing further is held or timed.
++  task_environment_.FastForwardBy(ApproximateLocation::kReleaseInterval * 2);
++  EXPECT_EQ(state->release_id(), first + 1);
++}
++
++TEST_F(ApproximateLocationThrottleTest, AResetAnswersTheWaiterOfAHeldFix) {
++  ApproximateLocation* state = ApproximateLocation::GetOrCreate(&incognito_);
++  ASSERT_TRUE(state->Offer(*FixAt(52.52, 100)));
++  const uint64_t first = state->release_id();
++  state->Offer(*FixAt(48.85, 200));
++  std::optional<bool> dropped;
++  base::CallbackListSubscription subscription = state->OnNextRelease(
++      base::BindOnce([](std::optional<bool>* dropped,
++                        bool value) { *dropped = value; },
++                     &dropped));
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&incognito_, done.GetCallback());
++  // The client waiting for the held fix is answered at the reset.
++  EXPECT_EQ(dropped, std::optional<bool>(true));
++  EXPECT_TRUE(done.Get());
++  task_environment_.FastForwardBy(ApproximateLocation::kReleaseInterval +
++                                  base::Seconds(1));
++  EXPECT_FALSE(state->released());
++  EXPECT_EQ(state->release_id(), first);
++}
++
++TEST(ApproximateLocationFeatureOffTest, ResetDeletesTheFileOnly) {
++  base::test::ScopedFeatureList feature_list;
++  feature_list.InitAndDisableFeature(
++      content_settings::features::kApproximateGeolocationPermission);
++  BrowserTaskEnvironment task_environment;
++  TestBrowserContext browser_context;
++  const base::FilePath file = browser_context.GetPath().Append(
++      FILE_PATH_LITERAL("Approximate Location Offsets"));
++  ASSERT_TRUE(base::WriteFile(file, "{}"));
++  base::test::TestFuture<bool> done;
++  ApproximateLocation::ResetForBrowserContext(&browser_context,
++                                              done.GetCallback());
++  EXPECT_TRUE(done.Get());
++  EXPECT_FALSE(base::PathExists(file));
++}
++
++}  // namespace
++
++}  // namespace content
+diff --git a/content/browser/geolocation/geolocation_service_impl.cc b/content/browser/geolocation/geolocation_service_impl.cc
+--- a/content/browser/geolocation/geolocation_service_impl.cc
++++ b/content/browser/geolocation/geolocation_service_impl.cc
+@@ -4,12 +4,18 @@
+ 
+ #include "content/browser/geolocation/geolocation_service_impl.h"
+ 
++#include <algorithm>
++#include <cstdint>
+ #include <utility>
+ 
++#include "base/callback_list.h"
+ #include "base/check.h"
+ #include "base/functional/bind.h"
++#include "base/time/time.h"
++#include "base/timer/timer.h"
+ #include "components/content_settings/core/common/content_settings.h"
+ #include "components/content_settings/core/common/features.h"
++#include "content/browser/geolocation/approximate_location.h"
+ #include "content/browser/permissions/permission_controller_impl.h"
+ #include "content/browser/web_contents/web_contents_impl.h"
+ #include "content/common/features.h"
+@@ -37,31 +43,393 @@ namespace content {
+ // `GeolocationServiceImpl` uses this to track active sessions and manage
+ // the browser-side activity count (UI location indicator). Disconnections on
+ // either end trigger `OnProxyDisconnected` to update state.
++//
++// With approximate location, the backing `GeolocationImpl` is bound as
++// precise, and the proxy decides what its client may receive: a client
++// allowed precise location gets the positions as they are, and a client
++// allowed only approximate location gets them from `ApproximateLocation`.
+ class GeolocationServiceImpl::GeolocationProxy
+     : public device::mojom::Geolocation {
+  public:
+   GeolocationProxy(
+       GeolocationServiceImpl* service_impl,
+       mojo::PendingRemote<device::mojom::Geolocation> geolocation_impl_remote,
+-      mojo::PendingReceiver<device::mojom::Geolocation> renderer_receiver)
++      mojo::PendingReceiver<device::mojom::Geolocation> renderer_receiver,
++      ApproximateLocation* approximate_location,
++      bool has_precise_permission)
+       : service_impl_(service_impl),
+         geolocation_impl_remote_(std::move(geolocation_impl_remote)),
+-        renderer_receiver_(this, std::move(renderer_receiver)) {
++        renderer_receiver_(this, std::move(renderer_receiver)),
++        uses_approximate_location_(approximate_location != nullptr),
++        is_approximate_(approximate_location && !has_precise_permission) {
+     renderer_receiver_.set_disconnect_handler(base::BindOnce(
+         &GeolocationProxy::OnDisconnect, base::Unretained(this)));
+     geolocation_impl_remote_.set_disconnect_handler(base::BindOnce(
+         &GeolocationProxy::OnDisconnect, base::Unretained(this)));
++    if (approximate_location) {
++      state_ = approximate_location->GetWeakPtr();
++      subscribed_at_ = ApproximateLocation::TimeSinceBoot();
++    }
+   }
+ 
+   // device::mojom::Geolocation:
+   void SetHighAccuracyHint(bool high_accuracy) override {
++    // The hint only chooses how the device measures, also for an approximate
++    // client; what a client receives follows its permission (HandleResult()).
++    if (high_accuracy != forwarded_hint_) {
++      // The device subscribes again, which restarts the acquisition.
++      device_error_.reset();
++    }
++    forwarded_hint_ = high_accuracy;
+     geolocation_impl_remote_->SetHighAccuracyHint(high_accuracy);
+   }
+   void QueryNextPosition(QueryNextPositionCallback callback) override {
+-    geolocation_impl_remote_->QueryNextPosition(std::move(callback));
++    if (!uses_approximate_location_) {
++      geolocation_impl_remote_->QueryNextPosition(std::move(callback));
++      return;
++    }
++    if (pending_callback_) {
++      // Overlapping calls are a connection error, as in GeolocationImpl.
++      OnDisconnect();  // Deletes `this`.
++      return;
++    }
++    if (denied_) {
++      std::move(callback).Run(DeniedResult());
++      return;
++    }
++    pending_callback_ = std::move(callback);
++    Serve();
++  }
++
++  // Called when the site's permission changes between precise and
++  // approximate. Either change moves a precise client's boundary.
++  void SetHasPrecisePermission(bool has_precise_permission) {
++    const bool is_approximate =
++        uses_approximate_location_ && !has_precise_permission;
++    if (is_approximate == is_approximate_) {
++      return;
++    }
++    is_approximate_ = is_approximate;
++    permission_changed_at_ = ApproximateLocation::TimeSinceBoot();
++    // A pending call now follows the new level. A precise pull that waited for
++    // the device ends when no release is due for it: the hint stays, so the
++    // device does not subscribe again and replay what it has.
++    if (is_approximate_ && pending_callback_ && state_ && !IsEmulated() &&
++        !state_->has_held() &&
++        (!ReleaseForThisClient() ||
++         state_->release_id() == delivered_release_id_)) {
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    Serve();
++    if (pending_callback_ && IsEmulated()) {
++      // The unchanged hint makes the device report the override again, which
++      // HandleResult() gives this client at its new level.
++      geolocation_impl_remote_->SetHighAccuracyHint(forwarded_hint_);
++    }
++  }
++
++  // Called when the site loses its permission, before the device is told, so
++  // that nothing is answered from the browser after this.
++  void SetDenied() {
++    denied_ = true;
++    if (pending_callback_) {
++      std::move(pending_callback_).Run(DeniedResult());
++    }
+   }
+ 
+  private:
++  static device::mojom::GeopositionResultPtr DeniedResult() {
++    return device::mojom::GeopositionResult::NewError(
++        device::mojom::GeopositionError::New(
++            device::mojom::GeopositionErrorCode::kPermissionDenied,
++            device::mojom::kGeoPermissionDeniedErrorMessage, ""));
++  }
++
++  static device::mojom::GeopositionResultPtr UnavailableResult() {
++    return device::mojom::GeopositionResult::NewError(
++        device::mojom::GeopositionError::New(
++            device::mojom::GeopositionErrorCode::kPositionUnavailable, "",
++            ""));
++  }
++
++  // A copy for the page, without any browser-only provenance.
++  static device::mojom::GeopositionResultPtr ForPage(
++      const device::mojom::Geoposition& position) {
++    device::mojom::GeopositionPtr copy = position.Clone();
++    ApproximateLocation::StripProvenance(*copy);
++    return device::mojom::GeopositionResult::NewPosition(std::move(copy));
++  }
++
++  WebContents* GetWebContents() const {
++    return WebContents::FromRenderFrameHost(service_impl_->render_frame_host_);
++  }
++
++  // Whether DevTools has a geolocation override on this frame's tab now.
++  bool IsEmulated() const {
++    WebContents* web_contents = GetWebContents();
++    return web_contents && EmulatedGeolocation::IsActive(web_contents);
++  }
++
++  // The boundary rule: no fix measured at or before this time since boot is
++  // given to this client. For every client it is the latest of the last full
++  // deletion and the last set or clear of an override in its tab. A precise
++  // client is also fenced by its subscription and its last permission
++  // change. An approximate client is not: what it gets is blurred with the
++  // profile's offset, so the profile's current release goes to a new
++  // approximate client at once.
++  base::TimeDelta Boundary() const {
++    base::TimeDelta boundary = state_->reset_time();
++    if (!is_approximate_) {
++      boundary = std::max({boundary, subscribed_at_, permission_changed_at_});
++    }
++    if (WebContents* web_contents = GetWebContents()) {
++      boundary =
++          std::max(boundary, EmulatedGeolocation::LastChange(web_contents));
++    }
++    return boundary;
++  }
++
++  // Whether the browser context's release may go to this client: an
++  // approximate client, offsets that may be disclosed, and a fix measured
++  // after the boundary.
++  bool ReleaseForThisClient() const {
++    return is_approximate_ && state_->CanDisclose() && state_->released() &&
++           state_->released_measured() > Boundary();
++  }
++
++  // Answers the pending call from the browser context's release, or asks the
++  // device for the next result.
++  void Serve() {
++    if (!pending_callback_) {
++      return;
++    }
++    if (denied_) {
++      std::move(pending_callback_).Run(DeniedResult());
++      return;
++    }
++    if (!state_) {
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    if (is_approximate_ && !IsEmulated()) {
++      if (TakeRelease()) {
++        return;
++      }
++      // Another client's release wakes this call too, also while it waits to
++      // retry a save.
++      release_subscription_ = state_->OnNextRelease(base::BindOnce(
++          &GeolocationProxy::OnReleaseWake, weak_factory_.GetWeakPtr()));
++      if (state_->SaveFailed()) {
++        // No release can come until a save works: try once for this call,
++        // then answer.
++        if (WaitBeforeImmediateAnswer()) {
++          return;
++        }
++        state_->RunWhenSettled(base::BindOnce(
++            &GeolocationProxy::AfterSaveRetried, weak_factory_.GetWeakPtr()));
++        return;
++      }
++    }
++    // While emulated, the device answers with the override.
++    if (device_error_ && !IsEmulated()) {
++      WebContents* web_contents = GetWebContents();
++      if (!web_contents || EmulatedGeolocation::SetCount(web_contents) ==
++                               device_error_set_count_) {
++        // Android reports errors only when it starts or registers: no fix
++        // follows until the acquisition restarts.
++        if (WaitBeforeImmediateAnswer()) {
++          return;
++        }
++        std::move(pending_callback_).Run(device_error_.Clone());
++        return;
++      }
++      // An override set since then dropped the device subscription, and its
++      // clear subscribed again.
++      device_error_.reset();
++    }
++    if (device_query_pending_) {
++      return;
++    }
++    device_query_pending_ = true;
++    geolocation_impl_remote_->QueryNextPosition(base::BindOnce(
++        &GeolocationProxy::OnDeviceResult, weak_factory_.GetWeakPtr()));
++  }
++
++  // Whether an answer that the browser gives without the device must wait. A
++  // watch asks again right after each answer, so such answers go out at most
++  // once per kImmediateAnswerInterval; the wait runs Serve() again.
++  bool WaitBeforeImmediateAnswer() {
++    const base::TimeTicks now = base::TimeTicks::Now();
++    const base::TimeTicks next =
++        last_immediate_answer_ + kImmediateAnswerInterval;
++    if (last_immediate_answer_.is_null() || now >= next) {
++      last_immediate_answer_ = now;
++      return false;
++    }
++    immediate_answer_timer_.Start(
++        FROM_HERE, next - now,
++        base::BindOnce(&GeolocationProxy::Serve, base::Unretained(this)));
++    return true;
++  }
++
++  // Answers the pending call with the release if it may have it.
++  bool TakeRelease() {
++    if (!ReleaseForThisClient() ||
++        state_->release_id() == delivered_release_id_) {
++      return false;
++    }
++    delivered_release_id_ = state_->release_id();
++    release_subscription_ = {};
++    std::move(pending_callback_).Run(ForPage(*state_->released()));
++    return true;
++  }
++
++  void AfterSaveRetried() {
++    if (!pending_callback_) {
++      return;
++    }
++    if (!state_ || !state_->CanDisclose()) {
++      // The pace counts from this answer, which comes after the retry.
++      last_immediate_answer_ = base::TimeTicks::Now();
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    Serve();
++  }
++
++  void OnReleaseWake(bool dropped) {
++    if (dropped && pending_callback_) {
++      // A reset dropped the fix this call waited for.
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    if (pending_callback_ && state_ && is_approximate_ && !IsEmulated() &&
++        state_->released() &&
++        state_->release_id() != delivered_release_id_ &&
++        state_->released_measured() <= Boundary()) {
++      // The new release was measured before this tab's boundary, and no
++      // other fix may follow; it stays for other tabs.
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    Serve();
++  }
++
++  void OnDeviceResult(device::mojom::GeopositionResultPtr result) {
++    device_query_pending_ = false;
++    // Recorded whether or not a call still waits: a real device error ends
++    // the acquisition for this binding. A query still waiting at a restart
++    // counts for the new acquisition, whose error it may carry.
++    WebContents* web_contents = GetWebContents();
++    if (result->is_error() && web_contents &&
++        !EmulatedGeolocation::IsActive(web_contents)) {
++      device_error_ = result.Clone();
++      device_error_set_count_ = EmulatedGeolocation::SetCount(web_contents);
++    }
++    HandleResult(std::move(result));
++  }
++
++  // Decides with the client's current permission and the tab's current
++  // emulation, which may have changed since the result was asked for.
++  void HandleResult(device::mojom::GeopositionResultPtr result) {
++    if (!pending_callback_) {
++      return;
++    }
++    if (denied_ || !state_) {
++      Serve();
++      return;
++    }
++    if (result->is_error()) {
++      // Errors carry no coordinates; they reach the client, and the release
++      // is kept for others.
++      if (result->get_error()->error_code ==
++          device::mojom::GeopositionErrorCode::kPermissionDenied) {
++        denied_ = true;
++      }
++      std::move(pending_callback_).Run(std::move(result));
++      return;
++    }
++    const device::mojom::Geoposition& position = *result->get_position();
++    WebContents* web_contents = GetWebContents();
++    const bool emulated =
++        web_contents && EmulatedGeolocation::IsActive(web_contents);
++    if (emulated || position.is_emulated) {
++      // An emulated tab takes only emulated positions; any other tab takes
++      // none. They are blurred with the override's own offset for an
++      // approximate client and never kept.
++      if (!emulated || !position.is_emulated) {
++        Serve();
++        return;
++      }
++      std::move(pending_callback_)
++          .Run(is_approximate_
++                   ? device::mojom::GeopositionResult::NewPosition(
++                         EmulatedGeolocation::Blur(web_contents, position))
++                   : ForPage(position));
++      return;
++    }
++    if (!position.measured_since_boot ||
++        *position.measured_since_boot <= Boundary()) {
++      // A fix of unknown measurement time fails closed. One from before the
++      // boundary is skipped, except that a one-shot source sends nothing
++      // newer, so the call ends there.
++      if (!position.measured_since_boot || position.is_last_known) {
++        std::move(pending_callback_).Run(UnavailableResult());
++        return;
++      }
++      Serve();
++      return;
++    }
++    if (!is_approximate_) {
++      // Android's own fix, never one this client had already. A repeated
++      // one-shot sends nothing newer, so the call ends there.
++      if (*position.measured_since_boot <= last_delivered_measured_) {
++        if (position.is_last_known) {
++          std::move(pending_callback_).Run(UnavailableResult());
++          return;
++        }
++        Serve();
++        return;
++      }
++      last_delivered_measured_ = *position.measured_since_boot;
++      std::move(pending_callback_).Run(ForPage(position));
++      return;
++    }
++    if (!state_->CanDisclose() || !state_->Offer(position)) {
++      // The offsets are being read or saved first.
++      state_->RunWhenSettled(base::BindOnce(
++          &GeolocationProxy::AfterOffsetsSettled, weak_factory_.GetWeakPtr(),
++          std::move(result)));
++      return;
++    }
++    // The offer may have answered the call already, through this client's
++    // release waiter.
++    if (!pending_callback_) {
++      return;
++    }
++    // A one-shot source sends nothing newer: if the throttle kept a release
++    // this client may not have, the call ends instead of asking again.
++    if (position.is_last_known && !TakeRelease()) {
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    Serve();
++  }
++
++  // After waiting for the offsets: without savable offsets, the call ends
++  // with the upstream error rather than waiting again.
++  void AfterOffsetsSettled(device::mojom::GeopositionResultPtr result) {
++    if (!pending_callback_) {
++      return;
++    }
++    if (!state_ || !state_->CanDisclose()) {
++      std::move(pending_callback_).Run(UnavailableResult());
++      return;
++    }
++    HandleResult(std::move(result));
++  }
++
+   void OnDisconnect() { service_impl_->OnProxyDisconnected(this); }
+ 
+   // `GeolocationServiceImpl` owns `this` (via `active_proxies_`), so
+@@ -69,6 +437,29 @@ class GeolocationServiceImpl::GeolocationProxy
+   const raw_ptr<GeolocationServiceImpl> service_impl_;
+   mojo::Remote<device::mojom::Geolocation> geolocation_impl_remote_;
+   mojo::Receiver<device::mojom::Geolocation> renderer_receiver_;
++
++  // Whether approximate location is on. `state_` is then the browser
++  // context's state, which is null only once the browser context is gone.
++  const bool uses_approximate_location_;
++  base::WeakPtr<ApproximateLocation> state_;
++  bool is_approximate_;
++  bool denied_ = false;
++  bool device_query_pending_ = false;
++  // The hint last sent to the device, and the last real device error of the
++  // current acquisition with the tab's override count it was recorded at.
++  bool forwarded_hint_ = false;
++  device::mojom::GeopositionResultPtr device_error_;
++  uint64_t device_error_set_count_ = 0;
++  base::TimeDelta subscribed_at_;
++  base::TimeDelta permission_changed_at_;
++  base::TimeDelta last_delivered_measured_;
++  uint64_t delivered_release_id_ = 0;
++  base::CallbackListSubscription release_subscription_;
++  QueryNextPositionCallback pending_callback_;
++  static constexpr base::TimeDelta kImmediateAnswerInterval = base::Seconds(5);
++  base::TimeTicks last_immediate_answer_;
++  base::OneShotTimer immediate_answer_timer_;
++  base::WeakPtrFactory<GeolocationProxy> weak_factory_{this};
+ };
+ 
+ namespace {
+@@ -224,19 +615,30 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
+   bool has_precise_permission =
+       permission_level == GeolocationPermissionLevel::kPrecise;
+ 
+-  if (base::FeatureList::IsEnabled(features::kGeolocationProxy)) {
++  // With approximate location, every client goes through a proxy, which
++  // blurs the positions for a client allowed only approximate location.
++  ApproximateLocation* approximate_location =
++      base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission)
++          ? ApproximateLocation::GetOrCreate(
++                render_frame_host_->GetBrowserContext())
++          : nullptr;
++
++  if (base::FeatureList::IsEnabled(features::kGeolocationProxy) ||
++      approximate_location) {
+     mojo::PendingRemote<device::mojom::Geolocation> geolocation_impl_remote;
+     geolocation_context->BindGeolocation(
+         geolocation_impl_remote.InitWithNewPipeAndPassReceiver(),
+         requesting_origin_,
+         device::mojom::GeolocationClientId::kGeolocationServiceImpl,
+-        has_precise_permission);
++        has_precise_permission || approximate_location != nullptr);
+ 
+     if (active_proxies_.empty()) {
+       IncrementActivityCount();
+     }
+     active_proxies_.push_back(std::make_unique<GeolocationProxy>(
+-        this, std::move(geolocation_impl_remote), std::move(receiver)));
++        this, std::move(geolocation_impl_remote), std::move(receiver),
++        approximate_location, has_precise_permission));
+ 
+     std::move(callback).Run(blink::mojom::PermissionStatus::GRANTED);
+   } else {
+@@ -267,23 +669,46 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
+ 
+ void GeolocationServiceImpl::HandlePermissionResultChange(
+     PermissionResult permission_result) {
++  GeolocationPermissionLevel permission_level =
++      GetPermissionLevel(permission_result);
++  const bool approximate_location_on = base::FeatureList::IsEnabled(
++      content_settings::features::kApproximateGeolocationPermission);
++  if (approximate_location_on) {
++    // The proxies can answer from the browser context's state, so they take
++    // the change before the device learns of it, even without a device.
++    for (const auto& proxy : active_proxies_) {
++      if (permission_level == GeolocationPermissionLevel::kDenied) {
++        proxy->SetDenied();
++      } else {
++        proxy->SetHasPrecisePermission(permission_level ==
++                                       GeolocationPermissionLevel::kPrecise);
++      }
++    }
++  }
++
+   device::mojom::GeolocationContext* geolocation_context =
+       GetGeolocationContext();
+   if (!geolocation_context) {
+     return;
+   }
+ 
+-  GeolocationPermissionLevel permission_level =
+-      GetPermissionLevel(permission_result);
+   if (permission_level == GeolocationPermissionLevel::kDenied &&
+       permission_subscription_) {
+     permission_subscription_.reset();
+     // When kGeolocationProxy is enabled, DecrementActivityCount is managed
+     // by the GeolocationProxy lifecycle.
+-    if (!base::FeatureList::IsEnabled(features::kGeolocationProxy)) {
++    if (!base::FeatureList::IsEnabled(features::kGeolocationProxy) &&
++        !base::FeatureList::IsEnabled(
++            content_settings::features::kApproximateGeolocationPermission)) {
+       DecrementActivityCount();
+     }
+   }
++  if (approximate_location_on &&
++      permission_level != GeolocationPermissionLevel::kDenied) {
++    // The proxies blur for approximate clients; the backing GeolocationImpl
++    // stays precise.
++    permission_level = GeolocationPermissionLevel::kPrecise;
++  }
+   geolocation_context->OnPermissionUpdated(requesting_origin_,
+                                            permission_level);
+ }
+@@ -292,6 +717,8 @@ void GeolocationServiceImpl::OnDisconnected() {
+   // When kGeolocationProxy is enabled, we do not need to perform any cleanup
+   // here because active connection lifetimes are managed by the proxies.
+   if (!base::FeatureList::IsEnabled(features::kGeolocationProxy) &&
++      !base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission) &&
+       receiver_set_.empty()) {
+     DecrementActivityCount();
+   }
+diff --git a/content/browser/geolocation/geolocation_service_impl_unittest.cc b/content/browser/geolocation/geolocation_service_impl_unittest.cc
+--- a/content/browser/geolocation/geolocation_service_impl_unittest.cc
++++ b/content/browser/geolocation/geolocation_service_impl_unittest.cc
+@@ -16,6 +16,7 @@
+ #include "components/content_settings/core/common/content_settings.h"
+ #include "components/content_settings/core/common/content_settings_utils.h"
+ #include "components/content_settings/core/common/features.h"
++#include "content/browser/geolocation/approximate_location.h"
+ #include "content/browser/permissions/permission_controller_impl.h"
+ #include "content/browser/web_contents/web_contents_impl.h"
+ #include "content/common/features.h"
+@@ -144,6 +145,32 @@ class GeolocationServiceTestBase : public RenderViewHostImplTestHarness {
+         GetBrowserContext()->GetPermissionControllerDelegate());
+   }
+ 
++  // With approximate location, a precise client gets only fixes measured
++  // after it bound: once the binding is made, the device has one, stamped as
++  // the Android provider stamps it.
++  void UpdateLocationMeasuredAfterBinding() {
++    if (!base::FeatureList::IsEnabled(
++            content_settings::features::kApproximateGeolocationPermission)) {
++      return;
++    }
++    base::RunLoop().RunUntilIdle();
++    auto position = device::mojom::Geoposition::New();
++    position->latitude = kMockLatitude;
++    position->longitude = kMockLongitude;
++    position->timestamp = base::Time::Now();
++    position->measured_since_boot = ApproximateLocation::TimeSinceBoot();
++    geolocation_overrider_->UpdateLocation(
++        device::mojom::GeopositionResult::NewPosition(std::move(position)));
++  }
++
++  void UpdateLocationError() {
++    geolocation_overrider_->UpdateLocation(
++        device::mojom::GeopositionResult::NewError(
++            device::mojom::GeopositionError::New(
++                device::mojom::GeopositionErrorCode::kPositionUnavailable, "",
++                "")));
++  }
++
+  private:
+   std::unique_ptr<device::ScopedGeolocationOverrider> geolocation_overrider_;
+   std::unique_ptr<GeolocationServiceImpl> service_;
+@@ -227,6 +254,7 @@ TEST_P(GeolocationServiceTest, PermissionGrantedSync) {
+   geolocation.set_disconnect_handler(base::BindOnce(
+       [] { ADD_FAILURE() << "Connection error handler called unexpectedly"; }));
+ 
++  UpdateLocationMeasuredAfterBinding();
+   TestFuture<GeopositionResultPtr> result_future;
+   geolocation->QueryNextPosition(result_future.GetCallback());
+   ASSERT_TRUE(result_future.Get()->is_position());
+@@ -292,6 +320,7 @@ TEST_P(GeolocationServiceTest, PermissionGrantedAsync) {
+   geolocation.set_disconnect_handler(base::BindOnce(
+       [] { ADD_FAILURE() << "Connection error handler called unexpectedly"; }));
+ 
++  UpdateLocationMeasuredAfterBinding();
+   TestFuture<GeopositionResultPtr> result_future;
+   geolocation->QueryNextPosition(result_future.GetCallback());
+   ASSERT_TRUE(result_future.Get()->is_position());
+@@ -463,6 +492,48 @@ TEST_F(ApproximatePermissionGeolocationServiceTest,
+   EXPECT_EQ(PermissionStatus::GRANTED, create_geolocation_future.Get());
+ }
+ 
++// A watch asks again right after each answer. A device error that the
++// browser replays without the device goes out at most once per interval, so
++// the watch does not spin.
++TEST_F(ApproximatePermissionGeolocationServiceTest,
++       ReplayedDeviceErrorIsPaced) {
++  CreateEmbeddedFrameAndGeolocationService(
++      /*allow_via_permissions_policy=*/true);
++  permission_manager()->SetRequestCallback(
++      base::BindRepeating([](PermissionCallback permission_callback) {
++        std::move(permission_callback)
++            .Run(std::vector{content::PermissionResult(
++                PermissionStatus::GRANTED, PermissionStatusSource::UNSPECIFIED,
++                GeolocationSetting{.approximate = PermissionOption::kAllowed,
++                                   .precise = PermissionOption::kAllowed})});
++      }));
++  mojo::Remote<Geolocation> geolocation;
++  TestFuture<PermissionStatus> create_geolocation_future;
++  service_remote()->CreateGeolocation(
++      geolocation.BindNewPipeAndPassReceiver(), true,
++      blink::mojom::GeolocationAccuracy::kPrecise,
++      create_geolocation_future.GetCallback());
++  ASSERT_EQ(PermissionStatus::GRANTED, create_geolocation_future.Get());
++  UpdateLocationError();
++
++  // From the device, then replayed at once.
++  TestFuture<GeopositionResultPtr> from_device;
++  geolocation->QueryNextPosition(from_device.GetCallback());
++  ASSERT_TRUE(from_device.Get()->is_error());
++  TestFuture<GeopositionResultPtr> replayed;
++  geolocation->QueryNextPosition(replayed.GetCallback());
++  ASSERT_TRUE(replayed.Get()->is_error());
++
++  // The next replay waits for the interval, then comes.
++  TestFuture<GeopositionResultPtr> paced;
++  geolocation->QueryNextPosition(paced.GetCallback());
++  base::RunLoop().RunUntilIdle();
++  EXPECT_FALSE(paced.IsReady());
++  ASSERT_TRUE(paced.Get()->is_error());
++  EXPECT_EQ(device::mojom::GeopositionErrorCode::kPositionUnavailable,
++            paced.Get()->get_error()->error_code);
++}
++
+ TEST_P(GeolocationServiceTest, BrokerDisconnectDoesNotStopActivityCount) {
+   base::test::ScopedFeatureList feature_list;
+   feature_list.InitAndEnableFeature(features::kGeolocationProxy);
+diff --git a/content/test/BUILD.gn b/content/test/BUILD.gn
+--- a/content/test/BUILD.gn
++++ b/content/test/BUILD.gn
+@@ -2716,6 +2716,7 @@ test("content_unittests") {
+     "../browser/font_access/font_enumeration_data_source_unittest.cc",
+     "../browser/generic_sensor/frame_sensor_provider_proxy_unittest.cc",
+     "../browser/generic_sensor/web_contents_sensor_provider_proxy_unittest.cc",
++    "../browser/geolocation/approximate_location_unittest.cc",
+     "../browser/geolocation/geolocation_service_impl_unittest.cc",
+     "../browser/gpu/gpu_data_manager_impl_private_unittest.cc",
+     "../browser/handwriting/handwriting_recognition_service_impl_unittest.cc",
+diff --git a/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAdapter.java b/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAdapter.java
+--- a/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAdapter.java
++++ b/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAdapter.java
+@@ -12,6 +12,8 @@ import org.jni_zero.NativeMethods;
+ import org.chromium.base.Log;
+ import org.chromium.base.ThreadUtils;
+ import org.chromium.build.annotations.NullMarked;
++import org.chromium.components.permissions.PermissionsAndroidFeatureList;
++import org.chromium.components.permissions.PermissionsAndroidFeatureMap;
+ 
+ /**
+  * Implements the Java side of LocationProviderAndroid. Delegates all real functionality to the
+@@ -61,6 +63,21 @@ public class LocationProviderAdapter {
+     }
+ 
+     public static void onNewLocationAvailable(Location location, boolean isPrecise) {
++        onNewLocationAvailable(location, isPrecise, /* isLastKnown= */ false);
++    }
++
++    /**
++     * @param isLastKnown Whether the location is Android's last known location, which no newer
++     *     fix follows.
++     */
++    public static void onNewLocationAvailable(
++            Location location, boolean isPrecise, boolean isLastKnown) {
++        // With approximate location, the browser fences each fix by when it was measured.
++        final long elapsedRealtimeNanos =
++                PermissionsAndroidFeatureMap.isEnabled(
++                                PermissionsAndroidFeatureList.APPROXIMATE_GEOLOCATION_PERMISSION)
++                        ? location.getElapsedRealtimeNanos()
++                        : 0;
+         LocationProviderAdapterJni.get()
+                 .newLocationAvailable(
+                         location.getLatitude(),
+@@ -74,7 +91,9 @@ public class LocationProviderAdapter {
+                         location.getBearing(),
+                         location.hasSpeed(),
+                         location.getSpeed(),
+-                        isPrecise);
++                        isPrecise,
++                        elapsedRealtimeNanos,
++                        isLastKnown);
+     }
+ 
+     public static void newErrorAvailable(String message) {
+@@ -96,7 +115,9 @@ public class LocationProviderAdapter {
+                 double heading,
+                 boolean hasSpeed,
+                 double speed,
+-                boolean isPrecise);
++                boolean isPrecise,
++                long elapsedRealtimeNanos,
++                boolean isLastKnown);
+ 
+         void newErrorAvailable(String message);
+     }
+diff --git a/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAndroid.java b/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAndroid.java
+--- a/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAndroid.java
++++ b/services/device/geolocation/android/java/src/org/chromium/device/geolocation/LocationProviderAndroid.java
+@@ -14,6 +14,7 @@ import android.location.Location;
+ import android.location.LocationListener;
+ import android.location.LocationManager;
+ import android.os.Bundle;
++import android.os.SystemClock;
+ 
+ import org.chromium.base.ContextUtils;
+ import org.chromium.base.Log;
+@@ -43,6 +44,10 @@ public class LocationProviderAndroid implements LocationProvider {
+     private @Nullable LocationListener mLocationListener;
+     private boolean mIsRunning;
+     private boolean mEffectiveHighAccuracy;
++    // In passive-only mode, the time of the last known location just reported, or of the
++    // registration without one. Android hands a new passive listener its last location again; it
++    // must not arrive as a new update.
++    private long mPassiveLastKnownNanos = Long.MIN_VALUE;
+ 
+     private final Context mContext;
+ 
+@@ -58,20 +63,8 @@ public class LocationProviderAndroid implements LocationProvider {
+     public void start(boolean enableHighAccuracy) {
+         ThreadUtils.assertOnUiThread();
+ 
+-        // When Chrome is granted with app-level precise permission, we cannot generate
+-        // approximate (coarse) location using Criteria. To avoid leaking precise location
+-        // when coarse location is requested, report a position error.
+-        // See crbug.com/502587667.
+-        if (PermissionsAndroidFeatureMap.isEnabled(
+-                        PermissionsAndroidFeatureList.APPROXIMATE_GEOLOCATION_PERMISSION)
+-                && !enableHighAccuracy
+-                && mContext.checkCallingOrSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+-                        == PackageManager.PERMISSION_GRANTED) {
+-            unregisterFromLocationUpdates();
+-            LocationProviderAdapter.newErrorAvailable("Cannot generate approximate location.");
+-            return;
+-        }
+-
++        // With approximate location, the browser blurs every fix for sites allowed only
++        // approximate location, so a low accuracy request is served while precise access is held.
+         final boolean requestedHighAccuracy = enableHighAccuracy;
+         mEffectiveHighAccuracy = requestedHighAccuracy;
+ 
+@@ -118,9 +111,17 @@ public class LocationProviderAndroid implements LocationProvider {
+         createLocationManagerIfNeeded();
+         if (mLocationManager == null) {
+             Log.e(TAG, "Could not get location manager.");
++            if (approximateLocationEnabled()) {
++                // A request must not wait for an update that cannot come.
++                LocationProviderAdapter.newErrorAvailable("Could not get location manager.");
++            }
+             return;
+         }
+-        if (usePassiveOneShotLocation()) return;
++        final boolean passiveOnly = usePassiveOneShotLocation();
++        // With approximate location, the passive provider also stays registered after its one
++        // result or error, so that a later request completes with the next fix that any app
++        // gets, at the pace Android delivers them.
++        if (passiveOnly && !approximateLocationEnabled()) return;
+ 
+         assert !mIsRunning;
+         mIsRunning = true;
+@@ -135,6 +136,11 @@ public class LocationProviderAndroid implements LocationProvider {
+                         // `requestedHighAccuracy` for location update because
+                         // `mEffectiveHighAccuracy` can be overridden by app-level permission check.
+                         if (mIsRunning && mLocationListener == this) {
++                            if (passiveOnly
++                                    && location.getElapsedRealtimeNanos()
++                                            <= mPassiveLastKnownNanos) {
++                                return;
++                            }
+                             if (location.hasAccuracy()) {
+                                 final String histogramName =
+                                         "Geolocation.AndroidLocationProvider"
+@@ -172,16 +178,34 @@ public class LocationProviderAndroid implements LocationProvider {
+                     PermissionsAndroidFeatureList.APPROXIMATE_GEOLOCATION_PERMISSION)) {
+                 if (mEffectiveHighAccuracy) {
+                     criteria.setAccuracy(Criteria.ACCURACY_FINE);
+-                } else {
++                } else if (mContext.checkCallingOrSelfPermission(
++                                Manifest.permission.ACCESS_FINE_LOCATION)
++                        != PackageManager.PERMISSION_GRANTED) {
++                    // With precise access the browser blurs the fix, so the provider is not
++                    // chosen by accuracy.
+                     criteria.setAccuracy(Criteria.ACCURACY_COARSE);
++                } else if (!mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
++                    // Android's own fused provider measures a request without high accuracy with
++                    // the network provider only, so without one no fix would ever come. GPS
++                    // measures it instead; the browser still blurs it for approximate sites.
++                    criteria.setAccuracy(Criteria.ACCURACY_FINE);
+                 }
+             } else {
+                 if (mEffectiveHighAccuracy) {
+                     criteria.setAccuracy(Criteria.ACCURACY_FINE);
+                 }
+             }
+-            mLocationManager.requestLocationUpdates(
+-                    0, 0, criteria, mLocationListener, ThreadUtils.getUiThreadLooper());
++            if (passiveOnly) {
++                mLocationManager.requestLocationUpdates(
++                        LocationManager.PASSIVE_PROVIDER,
++                        0,
++                        0,
++                        mLocationListener,
++                        ThreadUtils.getUiThreadLooper());
++            } else {
++                mLocationManager.requestLocationUpdates(
++                        0, 0, criteria, mLocationListener, ThreadUtils.getUiThreadLooper());
++            }
+         } catch (SecurityException e) {
+             Log.e(
+                     TAG,
+@@ -196,6 +220,10 @@ public class LocationProviderAndroid implements LocationProvider {
+         } catch (IllegalArgumentException e) {
+             Log.e(TAG, "Caught IllegalArgumentException registering for location updates.");
+             unregisterFromLocationUpdates();
++            if (approximateLocationEnabled()) {
++                LocationProviderAdapter.newErrorAvailable("Could not register for location.");
++                return;
++            }
+             assert false;
+         }
+     }
+@@ -220,15 +248,36 @@ public class LocationProviderAndroid implements LocationProvider {
+         // Do not request a location update if the only available location provider is
+         // the passive one. Make use of the last known location and call
+         // onNewLocationAvailable directly.
+-        final Location location =
+-                mLocationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
++        if (approximateLocationEnabled()) {
++            mPassiveLastKnownNanos = SystemClock.elapsedRealtimeNanos();
++        }
++        final Location location;
++        try {
++            location = mLocationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
++        } catch (SecurityException e) {
++            if (!approximateLocationEnabled()) throw e;
++            LocationProviderAdapter.newErrorAvailable("No location access.");
++            return true;
++        }
+         if (location != null) {
+             ThreadUtils.assertOnUiThread();
+-            LocationProviderAdapter.onNewLocationAvailable(location, true);
++            if (approximateLocationEnabled()) {
++                mPassiveLastKnownNanos = location.getElapsedRealtimeNanos();
++            }
++            LocationProviderAdapter.onNewLocationAvailable(
++                    location, true, /* isLastKnown= */ true);
++        } else if (approximateLocationEnabled()) {
++            // No update follows, so the request ends instead of waiting.
++            LocationProviderAdapter.newErrorAvailable("No last known location.");
+         }
+         return true;
+     }
+ 
++    private static boolean approximateLocationEnabled() {
++        return PermissionsAndroidFeatureMap.isEnabled(
++                PermissionsAndroidFeatureList.APPROXIMATE_GEOLOCATION_PERMISSION);
++    }
++
+     /*
+      * Checks if the passive location provider is the only provider available
+      * in the system.
+diff --git a/services/device/geolocation/android/junit/src/org/chromium/device/geolocation/LocationProviderTest.java b/services/device/geolocation/android/junit/src/org/chromium/device/geolocation/LocationProviderTest.java
+--- a/services/device/geolocation/android/junit/src/org/chromium/device/geolocation/LocationProviderTest.java
++++ b/services/device/geolocation/android/junit/src/org/chromium/device/geolocation/LocationProviderTest.java
+@@ -27,6 +27,7 @@ import android.location.Location;
+ import android.location.LocationListener;
+ import android.location.LocationManager;
+ import android.os.Looper;
++import android.os.SystemClock;
+ 
+ import androidx.annotation.IntDef;
+ 
+@@ -280,6 +281,177 @@ public class LocationProviderTest {
+         stopLocationProviderAdapter();
+     }
+ 
++    /** Verify that GPS measures a low request with precise access and no network provider. */
++    @Test
++    @Feature({"Location"})
++    @EnableFeatures("ApproximateGeolocationPermission")
++    public void testLowAccuracyRequestWithoutNetworkProvider() {
++        if (mApi != LocationProviderType.ANDROID) return;
++
++        setLocationProvider();
++        createLocationProviderAdapter();
++        ArgumentCaptor<Criteria> captor = ArgumentCaptor.forClass(Criteria.class);
++
++        when(mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
++                .thenReturn(true);
++        startLocationProviderAdapter(/* enableHighAccuracy= */ false);
++        verify(mLocationManager)
++                .requestLocationUpdates(
++                        anyLong(),
++                        anyFloat(),
++                        captor.capture(),
++                        any(LocationListener.class),
++                        any(Looper.class));
++        assertEquals(Criteria.NO_REQUIREMENT, captor.getValue().getAccuracy());
++
++        when(mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
++                .thenReturn(false);
++        startLocationProviderAdapter(/* enableHighAccuracy= */ false);
++        verify(mLocationManager, times(2))
++                .requestLocationUpdates(
++                        anyLong(),
++                        anyFloat(),
++                        captor.capture(),
++                        any(LocationListener.class),
++                        any(Looper.class));
++        assertEquals(Criteria.ACCURACY_FINE, captor.getValue().getAccuracy());
++        stopLocationProviderAdapter();
++    }
++
++    /**
++     * Verify that in passive-only mode the last known location is reported once as last known,
++     * and that the copy Android hands to the new passive listener is not reported as an update.
++     */
++    @Test
++    @Feature({"Location"})
++    @EnableFeatures("ApproximateGeolocationPermission")
++    public void testPassiveOnlyLastKnownLocationReportedOnce() {
++        if (mApi != LocationProviderType.ANDROID) return;
++
++        setLocationProvider();
++        createLocationProviderAdapter();
++        when(mLocationManager.getProviders(true))
++                .thenReturn(Arrays.asList(LocationManager.PASSIVE_PROVIDER));
++        Location lastKnown = new Location(LocationManager.GPS_PROVIDER);
++        lastKnown.setLatitude(1.23);
++        lastKnown.setLongitude(4.56);
++        lastKnown.setElapsedRealtimeNanos(1000);
++        when(mLocationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER))
++                .thenReturn(lastKnown);
++
++        startLocationProviderAdapter(/* enableHighAccuracy= */ false);
++        ArgumentCaptor<LocationListener> captor = ArgumentCaptor.forClass(LocationListener.class);
++        verify(mLocationManager)
++                .requestLocationUpdates(
++                        eq(LocationManager.PASSIVE_PROVIDER),
++                        anyLong(),
++                        anyFloat(),
++                        captor.capture(),
++                        any(Looper.class));
++        // Android hands the same location to the new listener.
++        captor.getValue().onLocationChanged(new Location(lastKnown));
++        Location newer = new Location(lastKnown);
++        newer.setElapsedRealtimeNanos(2000);
++        captor.getValue().onLocationChanged(newer);
++
++        verify(mMockLocationProviderAdapterJni)
++                .newLocationAvailable(
++                        anyDouble(),
++                        anyDouble(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        eq(1000L),
++                        eq(/* isLastKnown= */ true));
++        verify(mMockLocationProviderAdapterJni)
++                .newLocationAvailable(
++                        anyDouble(),
++                        anyDouble(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        eq(2000L),
++                        eq(/* isLastKnown= */ false));
++        verify(mMockLocationProviderAdapterJni, never())
++                .newLocationAvailable(
++                        anyDouble(),
++                        anyDouble(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        eq(1000L),
++                        eq(/* isLastKnown= */ false));
++        stopLocationProviderAdapter();
++    }
++
++    /** Verify that without a last known location, a location from before the start is dropped. */
++    @Test
++    @Feature({"Location"})
++    @EnableFeatures("ApproximateGeolocationPermission")
++    public void testPassiveOnlyWithoutLastKnownLocationDropsOlderLocation() {
++        if (mApi != LocationProviderType.ANDROID) return;
++
++        setLocationProvider();
++        createLocationProviderAdapter();
++        when(mLocationManager.getProviders(true))
++                .thenReturn(Arrays.asList(LocationManager.PASSIVE_PROVIDER));
++        when(mLocationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER))
++                .thenReturn(null);
++
++        startLocationProviderAdapter(/* enableHighAccuracy= */ false);
++        verify(mMockLocationProviderAdapterJni).newErrorAvailable(any());
++        ArgumentCaptor<LocationListener> captor = ArgumentCaptor.forClass(LocationListener.class);
++        verify(mLocationManager)
++                .requestLocationUpdates(
++                        eq(LocationManager.PASSIVE_PROVIDER),
++                        anyLong(),
++                        anyFloat(),
++                        captor.capture(),
++                        any(Looper.class));
++        Location older = new Location(LocationManager.GPS_PROVIDER);
++        older.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos() - 1);
++        captor.getValue().onLocationChanged(older);
++
++        verify(mMockLocationProviderAdapterJni, never())
++                .newLocationAvailable(
++                        anyDouble(),
++                        anyDouble(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyDouble(),
++                        anyBoolean(),
++                        anyLong(),
++                        anyBoolean());
++        stopLocationProviderAdapter();
++    }
++
+     /**
+      * Verify that an in-flight callback from a precise request is ignored if a new approximate
+      * request has been initiated, and that the new request correctly reports its location as not
+@@ -339,6 +511,8 @@ public class LocationProviderTest {
+                             anyFloat(),
+                             anyBoolean(),
+                             anyFloat(),
++                            anyBoolean(),
++                            anyLong(),
+                             anyBoolean());
+ 
+             // 5. Trigger the location callback for the second (approximate) request.
+@@ -369,7 +543,9 @@ public class LocationProviderTest {
+                             anyDouble(),
+                             anyBoolean(),
+                             anyDouble(),
+-                            eq(/* isPrecise= */ false));
++                            eq(/* isPrecise= */ false),
++                            anyLong(),
++                            eq(/* isLastKnown= */ false));
+ 
+         } else if (mApi == LocationProviderType.GMS_CORE) {
+             ArgumentCaptor<LocationCallback> captor =
+@@ -401,6 +577,8 @@ public class LocationProviderTest {
+                             anyFloat(),
+                             anyBoolean(),
+                             anyFloat(),
++                            anyBoolean(),
++                            anyLong(),
+                             anyBoolean());
+ 
+             // 5. Trigger the location callback for the second (approximate) request.
+@@ -436,7 +614,9 @@ public class LocationProviderTest {
+                             anyDouble(),
+                             anyBoolean(),
+                             anyDouble(),
+-                            eq(/* isPrecise= */ false));
++                            eq(/* isPrecise= */ false),
++                            anyLong(),
++                            eq(/* isLastKnown= */ false));
+         }
+         stopLocationProviderAdapter();
+     }
+diff --git a/services/device/geolocation/geolocation_provider_impl.cc b/services/device/geolocation/geolocation_provider_impl.cc
+--- a/services/device/geolocation/geolocation_provider_impl.cc
++++ b/services/device/geolocation/geolocation_provider_impl.cc
+@@ -122,39 +122,24 @@ GeolocationProviderImpl::AddLocationUpdateCallback(
+   }
+ 
+   OnClientsChanged();
+-  if (base::FeatureList::IsEnabled(
+-          content_settings::features::kApproximateGeolocationPermission)) {
+-    if (enable_high_accuracy) {
+-      // If high accuracy is requested, we prefer to return a cached
+-      // high-accuracy result. If one is not available, we fall back to a
+-      // cached low-accuracy result.
+-      if (high_accuracy_result_) {
+-        callback.Run(*high_accuracy_result_);
+-      } else if (low_accuracy_result_) {
+-        callback.Run(*low_accuracy_result_);
+-      }
+-    } else if (low_accuracy_result_) {
+-      callback.Run(*low_accuracy_result_);
+-    }
+-  } else {
+-    if (result_) {
+-      callback.Run(*result_);
+-    }
++  // With approximate location, an earlier error is not replayed: the client
++  // joining restarts the providers, which report a current error themselves,
++  // and the browser takes a device error as the end of an acquisition. A
++  // denial and the testing override are kept.
++  if (result_ &&
++      (!base::FeatureList::IsEnabled(
++           content_settings::features::kApproximateGeolocationPermission) ||
++       ignore_location_updates_ || result_->is_position() ||
++       result_->get_error()->error_code ==
++           mojom::GeopositionErrorCode::kPermissionDenied)) {
++    callback.Run(*result_);
+   }
+   return subscription;
+ }
+ 
+ mojom::GeopositionResultPtr GeolocationProviderImpl::GetCachedPosition() {
+   DCHECK(main_task_runner_->BelongsToCurrentThread());
+-  if (base::FeatureList::IsEnabled(
+-          content_settings::features::kApproximateGeolocationPermission)) {
+-    if (low_accuracy_result_) {
+-      return low_accuracy_result_.Clone();
+-    }
+-    if (high_accuracy_result_) {
+-      return high_accuracy_result_.Clone();
+-    }
+-  } else if (result_) {
++  if (result_) {
+     return result_.Clone();
+   }
+   return nullptr;
+@@ -266,13 +251,7 @@ void GeolocationProviderImpl::OnClientsChanged() {
+     if (!ignore_location_updates_) {
+       // We have no more observers, so we clear the cached geoposition so that
+       // when the next observer is added we will not provide a stale position.
+-      // We do not clear `low_accuracy_result_` and
+-      // `last_low_accuracy_result_time_` so that the anti-exploitation
+-      // throttle for approximate location persists across client churn.
+-      // This prevents malicious sites from collecting enough approximate
+-      // positions to reconstruct a precise location.
+       result_.reset();
+-      high_accuracy_result_.reset();
+     }
+     task_runner()->PostTask(
+         FROM_HERE, base::BindOnce(&GeolocationProviderImpl::StopProviders,
+@@ -302,10 +281,6 @@ void GeolocationProviderImpl::OnClientsChanged() {
+     if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
+       if (system_permission_status_ ==
+           LocationSystemPermissionStatus::kDenied) {
+-        // Once desktop platform support for approximate geolocation
+-        // (`kApproximateGeolocationPermission`) is ready,
+-        // `high_accuracy_result_` and `low_accuracy_result_` should also be
+-        // updated here.
+         result_ =
+             mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
+                 mojom::GeopositionErrorCode::kPermissionDenied,
+@@ -319,17 +294,9 @@ void GeolocationProviderImpl::OnClientsChanged() {
+       }
+     }
+ #endif
+-    // When the `kApproximateGeolocationPermission` feature is enabled, we
+-    // prioritize approximate location requests. This is because returning a
+-    // precise location to an approximate location client is not acceptable,
+-    // whereas returning an approximate location to a precise location client
+-    // is permissible (e.g., in concurrent mode).
+-    if (base::FeatureList::IsEnabled(
+-            content_settings::features::kApproximateGeolocationPermission)) {
+-      is_running_precise_ = low_accuracy_callbacks_.empty();
+-    } else {
+-      is_running_precise_ = !high_accuracy_callbacks_.empty();
+-    }
++    // Every client gets every result. With approximate location, the browser
++    // decides what each client may receive (GeolocationServiceImpl).
++    is_running_precise_ = !high_accuracy_callbacks_.empty();
+     DoStartProvidersOnGeolocationThread();
+   }
+ }
+@@ -427,53 +394,15 @@ void GeolocationProviderImpl::NotifyClients(
+     mojom::GeopositionResultPtr result) {
+   DCHECK(main_task_runner_->BelongsToCurrentThread());
+   DCHECK(result);
+-  if (result->is_position()) {
+-    if (!ValidateGeoposition(*result->get_position())) {
+-      return;
+-    }
+-    if (base::FeatureList::IsEnabled(
+-            content_settings::features::kApproximateGeolocationPermission)) {
+-      // When the `kApproximateGeolocationPermission` feature is enabled,
+-      // location updates are dispatched to the appropriate callbacks based on
+-      // the `is_precise` flag.
+-      bool is_precise = result->get_position()->is_precise;
+-      if (is_precise) {
+-        high_accuracy_result_ = std::move(result);
+-        high_accuracy_callbacks_.Notify(*high_accuracy_result_);
+-      } else {
+-        base::TimeTicks now = base::TimeTicks::Now();
+-        // Approximate location updates are throttled to a 15-minute window.
+-        // This prevents malicious sites from collecting enough approximate
+-        // positions to reconstruct a precise location, significantly
+-        // increasing the difficulty of such attacks.
+-        if (!low_accuracy_result_ || !low_accuracy_result_->is_position() ||
+-            now - last_low_accuracy_result_time_ >=
+-                kApproximateGeolocationUpdateInterval) {
+-          low_accuracy_result_ = std::move(result);
+-          last_low_accuracy_result_time_ = now;
+-          low_accuracy_callbacks_.Notify(*low_accuracy_result_);
+-          // When in concurrent mode, we also forward approximate location to
+-          // precise request client.
+-          if (!high_accuracy_callbacks_.empty()) {
+-            high_accuracy_result_ = low_accuracy_result_.Clone();
+-            high_accuracy_callbacks_.Notify(*high_accuracy_result_);
+-          }
+-        }
+-      }
+-    } else {
+-      result_ = std::move(result);
+-      high_accuracy_callbacks_.Notify(*result_);
+-      low_accuracy_callbacks_.Notify(*result_);
+-    }
+-  } else {
+-    // Errors are broadcast to all clients, regardless of their accuracy
+-    // requirement.
+-    result_ = result.Clone();
+-    high_accuracy_result_ = result.Clone();
+-    low_accuracy_result_ = std::move(result);
+-    high_accuracy_callbacks_.Notify(*high_accuracy_result_);
+-    low_accuracy_callbacks_.Notify(*low_accuracy_result_);
++  if (result->is_position() &&
++      !ValidateGeoposition(*result->get_position())) {
++    return;
+   }
++  // Results, positions and errors, are broadcast to all clients, regardless of
++  // their accuracy requirement.
++  result_ = std::move(result);
++  high_accuracy_callbacks_.Notify(*result_);
++  low_accuracy_callbacks_.Notify(*result_);
+ }
+ 
+ void GeolocationProviderImpl::NotifyInternalsUpdated(
+@@ -603,10 +532,6 @@ void GeolocationProviderImpl::OnSystemPermissionUpdated(
+       // If the system permission was previously denied and is now granted,
+       // clear the cached `result_`. This prevents a stale error result from
+       // being delivered to the first new callback registered after the grant.
+-      // Once desktop platform support for approximate geolocation
+-      // (`kApproximateGeolocationPermission`) is ready,
+-      // `high_accuracy_result_` and `low_accuracy_result_` should also be
+-      // cleared here.
+       result_.reset();
+     }
+   } else if (new_status == LocationSystemPermissionStatus::kDenied) {
+diff --git a/services/device/geolocation/geolocation_provider_impl.h b/services/device/geolocation/geolocation_provider_impl.h
+--- a/services/device/geolocation/geolocation_provider_impl.h
++++ b/services/device/geolocation/geolocation_provider_impl.h
+@@ -139,11 +139,7 @@ class GeolocationProviderImpl
+     user_did_opt_into_location_services_ = false;
+   }
+ 
+-  void clear_cached_positions_for_testing() {
+-    result_.reset();
+-    high_accuracy_result_.reset();
+-    low_accuracy_result_.reset();
+-  }
++  void clear_cached_positions_for_testing() { result_.reset(); }
+ 
+   bool is_running_precise_for_testing() const { return is_running_precise_; }
+ 
+@@ -175,9 +171,6 @@ class GeolocationProviderImpl
+   static constexpr char kSystemPermissionDeniedErrorTechnical[] =
+       "User has not allowed access to system location";
+ 
+-  static constexpr base::TimeDelta kApproximateGeolocationUpdateInterval =
+-      base::Minutes(15);
+-
+  private:
+   friend struct base::DefaultSingletonTraits<GeolocationProviderImpl>;
+   GeolocationProviderImpl();
+@@ -261,18 +254,10 @@ class GeolocationProviderImpl
+       low_accuracy_callbacks_;
+ 
+   bool user_did_opt_into_location_services_ = false;
+-  // When the `kApproximateGeolocationPermission` feature is disabled, this
+-  // field stores the most recent geoposition result, which is shared among all
+-  // clients.
++  // The most recent geoposition result, which is shared among all clients.
++  // With approximate location, the browser decides what each client may
++  // receive (content::GeolocationServiceImpl).
+   mojom::GeopositionResultPtr result_;
+-  // When the `kApproximateGeolocationPermission` feature is enabled, these
+-  // fields store the most recent high and low accuracy geoposition results
+-  // respectively. This ensures that callbacks registered with a specific
+-  // accuracy level receive the correct location updates.
+-  mojom::GeopositionResultPtr high_accuracy_result_;
+-  mojom::GeopositionResultPtr low_accuracy_result_;
+-  // The time when the last low accuracy result was notified.
+-  base::TimeTicks last_low_accuracy_result_time_;
+ 
+   // True only in testing, where we want to use a custom position.
+   bool ignore_location_updates_ = false;
+diff --git a/services/device/geolocation/geolocation_provider_impl_unittest.cc b/services/device/geolocation/geolocation_provider_impl_unittest.cc
+--- a/services/device/geolocation/geolocation_provider_impl_unittest.cc
++++ b/services/device/geolocation/geolocation_provider_impl_unittest.cc
+@@ -538,9 +538,9 @@ TEST_F(GeolocationProviderApproxGeoTest, ErrorBroadcast) {
+       provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                             /*enable_high_accuracy=*/false);
+ 
+-  // When there are both high and low accuracy callbacks, it should use
+-  // approximate accuracy.
+-  EXPECT_FALSE(GetIsRunningPrecise());
++  // Providers run with high accuracy while any client asks for it; the browser
++  // decides what each client may receive.
++  EXPECT_TRUE(GetIsRunningPrecise());
+ 
+   SendMockLocation(*error_result_);
+   EXPECT_EQ(high_accuracy_future.Get()->get_error(),
+@@ -577,8 +577,8 @@ TEST_F(GeolocationProviderApproxGeoTest, ConcurrentMode) {
+       provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                             /*enable_high_accuracy=*/false);
+ 
+-  // Ensure that we are running approximate accuracy in concurrent mode.
+-  EXPECT_FALSE(GetIsRunningPrecise());
++  // Providers keep high accuracy while a high accuracy client remains.
++  EXPECT_TRUE(GetIsRunningPrecise());
+ 
+   // Send an approximate location update. Both low-accuracy and high-accuracy
+   // clients should receive it.
+@@ -624,12 +624,14 @@ TEST_F(GeolocationProviderApproxGeoTest,
+             approximate_position_result_->get_position()->latitude);
+ }
+ 
+-TEST_F(GeolocationProviderApproxGeoTest, ThrottlingApproximateUpdates) {
++// The provider throttle for approximate updates moved to the browser
++// (content::ApproximateLocation, approximate_location_unittest.cc). The
++// provider gives every update to every client.
++TEST_F(GeolocationProviderApproxGeoTest, EveryUpdateIsDelivered) {
+   SetFakeLocationProviderManager();
+   SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+ 
+   base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+-
+   base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+       low_accuracy_callback;
+   EXPECT_CALL(low_accuracy_callback, Run)
+@@ -640,121 +642,70 @@ TEST_F(GeolocationProviderApproxGeoTest, ThrottlingApproximateUpdates) {
+       provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+                                             /*enable_high_accuracy=*/false);
+ 
+-  // 1. First approximate update should be delivered.
+   SendMockLocation(*approximate_position_result_);
+-  auto result1 = low_accuracy_future.Take();
+-  EXPECT_TRUE(result1->is_position());
+-  EXPECT_EQ(result1->get_position()->latitude,
++  EXPECT_EQ(low_accuracy_future.Take()->get_position()->latitude,
+             approximate_position_result_->get_position()->latitude);
+ 
+-  // 2. Subsequent update within 15 minutes should be ignored.
+-  auto second_approx_result = approximate_position_result_.Clone();
+-  second_approx_result->get_position()->latitude = 5.0;
+-  SendMockLocation(*second_approx_result);
+-
+-  // Deterministically flush the Geolocation thread and then the Main thread.
+-  // Since SendMockLocation posts to Geolocation, which then posts back to Main,
+-  // a PostTaskAndReply to Geolocation will arrive at Main AFTER the
+-  // location update has been processed.
+-  base::test::TestFuture<void> flush_future;
+-  provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+-                                              flush_future.GetCallback());
+-  EXPECT_TRUE(flush_future.Wait());
+-  EXPECT_FALSE(low_accuracy_future.IsReady());
+-
+-  // 3. Fast-forward 14 minutes (still within 15 mins) - still ignored.
+-  task_environment_.FastForwardBy(base::Minutes(14));
+-  SendMockLocation(*second_approx_result);
+-  base::test::TestFuture<void> flush_future2;
+-  provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+-                                              flush_future2.GetCallback());
+-  EXPECT_TRUE(flush_future2.Wait());
+-  EXPECT_FALSE(low_accuracy_future.IsReady());
+-
+-  // 4. Fast-forward past 15 minutes - next update should be accepted.
+-  task_environment_.FastForwardBy(base::Minutes(2));  // Total 16 mins
+-  SendMockLocation(*second_approx_result);
+-  auto result2 = low_accuracy_future.Take();
+-  EXPECT_TRUE(result2->is_position());
+-  EXPECT_EQ(result2->get_position()->latitude, 5.0);
+-
+-  // 5. Error should always be delivered and reset throttling.
+-  SendMockLocation(*error_result_);
+-  auto result3 = low_accuracy_future.Take();
+-  EXPECT_TRUE(result3->is_error());
+-
+-  // Since last successful result was just replaced by an error,
+-  // the next successful result should be delivered immediately.
+-  auto third_approx_result = approximate_position_result_.Clone();
+-  third_approx_result->get_position()->latitude = 7.0;
+-  SendMockLocation(*third_approx_result);
+-  auto result4 = low_accuracy_future.Take();
+-  EXPECT_TRUE(result4->is_position());
+-  EXPECT_EQ(result4->get_position()->latitude, 7.0);
++  auto second_result = approximate_position_result_.Clone();
++  second_result->get_position()->latitude = 5.0;
++  SendMockLocation(*second_result);
++  EXPECT_EQ(low_accuracy_future.Take()->get_position()->latitude, 5.0);
+ }
+ 
+-TEST_F(GeolocationProviderApproxGeoTest, ThrottlePersistsAcrossClientChurn) {
++// An earlier error is not replayed to a client that joins later: the
++// providers restart for it and report a current error themselves.
++TEST_F(GeolocationProviderApproxGeoTest, ErrorIsNotReplayedToALaterClient) {
+   SetFakeLocationProviderManager();
+   SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+ 
+-  // 1. Subscribe a low-accuracy client and get an initial fix.
+-  {
+-    base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
+-    base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+-        low_accuracy_callback;
+-    EXPECT_CALL(low_accuracy_callback, Run)
+-        .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+-          low_accuracy_future.SetValue(result.Clone());
+-        });
+-    base::CallbackListSubscription low_accuracy_subscription =
+-        provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
+-                                              /*enable_high_accuracy=*/false);
++  base::test::TestFuture<mojom::GeopositionResultPtr> first_future;
++  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
++      first_callback;
++  EXPECT_CALL(first_callback, Run)
++      .WillOnce([&](const mojom::GeopositionResult& result) {
++        first_future.SetValue(result.Clone());
++      });
++  base::CallbackListSubscription first_subscription =
++      provider()->AddLocationUpdateCallback(first_callback.Get(),
++                                            /*enable_high_accuracy=*/false);
++  SendMockLocation(*mojom::GeopositionResult::NewError(
++      mojom::GeopositionError::New(
++          mojom::GeopositionErrorCode::kPositionUnavailable, "", "")));
++  EXPECT_TRUE(first_future.Take()->is_error());
+ 
+-    SendMockLocation(*approximate_position_result_);
+-    auto result = low_accuracy_future.Take();
+-    EXPECT_TRUE(result->is_position());
+-    EXPECT_EQ(result->get_position()->latitude,
+-              approximate_position_result_->get_position()->latitude);
+-  }
+-  // At this point, the subscription is destroyed, and client count drops to 0.
++  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback> callback;
++  EXPECT_CALL(callback, Run).Times(0);
++  base::CallbackListSubscription subscription =
++      provider()->AddLocationUpdateCallback(callback.Get(),
++                                            /*enable_high_accuracy=*/false);
++}
++
++// With no clients left, the provider keeps no result, so a new client gets
++// none from before.
++TEST_F(GeolocationProviderApproxGeoTest, NoResultKeptAcrossClientChurn) {
++  SetFakeLocationProviderManager();
++  SetSystemPermission(LocationSystemPermissionStatus::kAllowed);
+ 
+-  // 2. Resubscribe a new low-accuracy client. It should receive the cached fix.
+   {
+-    base::test::TestFuture<mojom::GeopositionResultPtr> low_accuracy_future;
++    base::test::TestFuture<mojom::GeopositionResultPtr> future;
+     base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback>
+-        low_accuracy_callback;
+-    EXPECT_CALL(low_accuracy_callback, Run)
++        callback;
++    EXPECT_CALL(callback, Run)
+         .WillRepeatedly([&](const mojom::GeopositionResult& result) {
+-          low_accuracy_future.SetValue(result.Clone());
++          future.SetValue(result.Clone());
+         });
+-    base::CallbackListSubscription low_accuracy_subscription =
+-        provider()->AddLocationUpdateCallback(low_accuracy_callback.Get(),
++    base::CallbackListSubscription subscription =
++        provider()->AddLocationUpdateCallback(callback.Get(),
+                                               /*enable_high_accuracy=*/false);
+-
+-    auto result = low_accuracy_future.Take();
+-    EXPECT_TRUE(result->is_position());
+-    EXPECT_EQ(result->get_position()->latitude,
+-              approximate_position_result_->get_position()->latitude);
+-
+-    // 3. Send a DIFFERENT location fix within the 15-minute window.
+-    // It should be throttled (NOT received).
+-    auto second_approx_result = approximate_position_result_.Clone();
+-    second_approx_result->get_position()->latitude = 5.0;
+-    SendMockLocation(*second_approx_result);
+-
+-    base::test::TestFuture<void> flush_future;
+-    provider()->task_runner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+-                                                flush_future.GetCallback());
+-    EXPECT_TRUE(flush_future.Wait());
+-    EXPECT_FALSE(low_accuracy_future.IsReady());
+-
+-    // 4. Fast-forward past 15 minutes - next update should be accepted.
+-    task_environment_.FastForwardBy(base::Minutes(16));
+-    SendMockLocation(*second_approx_result);
+-    auto result2 = low_accuracy_future.Take();
+-    EXPECT_TRUE(result2->is_position());
+-    EXPECT_EQ(result2->get_position()->latitude, 5.0);
++    SendMockLocation(*approximate_position_result_);
++    EXPECT_TRUE(future.Take()->is_position());
+   }
++
++  base::MockCallback<GeolocationProviderImpl::LocationUpdateCallback> callback;
++  EXPECT_CALL(callback, Run).Times(0);
++  base::CallbackListSubscription subscription =
++      provider()->AddLocationUpdateCallback(callback.Get(),
++                                            /*enable_high_accuracy=*/false);
+ }
+ 
+ #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
+diff --git a/services/device/geolocation/location_api_adapter_android.cc b/services/device/geolocation/location_api_adapter_android.cc
+--- a/services/device/geolocation/location_api_adapter_android.cc
++++ b/services/device/geolocation/location_api_adapter_android.cc
+@@ -9,7 +9,9 @@
+ #include "base/functional/bind.h"
+ #include "base/location.h"
+ #include "base/task/single_thread_task_runner.h"
++#include "base/feature_list.h"
+ #include "base/time/time.h"
++#include "components/content_settings/core/common/features.h"
+ #include "services/device/geolocation/location_provider_android.h"
+ 
+ // Must come after all headers that specialize FromJniType() / ToJniType().
+@@ -19,22 +21,26 @@ using base::android::AttachCurrentThread;
+ using base::android::JavaRef;
+ using device::LocationApiAdapterAndroid;
+ 
+-static void JNI_LocationProviderAdapter_NewLocationAvailable(JNIEnv* env,
+-                                                             double latitude,
+-                                                             double longitude,
+-                                                             double time_stamp,
+-                                                             bool has_altitude,
+-                                                             double altitude,
+-                                                             bool has_accuracy,
+-                                                             double accuracy,
+-                                                             bool has_heading,
+-                                                             double heading,
+-                                                             bool has_speed,
+-                                                             double speed,
+-                                                             bool is_precise) {
++static void JNI_LocationProviderAdapter_NewLocationAvailable(
++    JNIEnv* env,
++    double latitude,
++    double longitude,
++    double time_stamp,
++    bool has_altitude,
++    double altitude,
++    bool has_accuracy,
++    double accuracy,
++    bool has_heading,
++    double heading,
++    bool has_speed,
++    double speed,
++    bool is_precise,
++    int64_t elapsed_nanos,
++    bool is_last_known) {
+   LocationApiAdapterAndroid::OnNewLocationAvailable(
+       latitude, longitude, time_stamp, has_altitude, altitude, has_accuracy,
+-      accuracy, has_heading, heading, has_speed, speed, is_precise);
++      accuracy, has_heading, heading, has_speed, speed, is_precise,
++      elapsed_nanos, is_last_known);
+ }
+ 
+ static void JNI_LocationProviderAdapter_NewErrorAvailable(
+@@ -82,18 +88,21 @@ void LocationApiAdapterAndroid::Stop() {
+ }
+ 
+ // static
+-void LocationApiAdapterAndroid::OnNewLocationAvailable(double latitude,
+-                                                       double longitude,
+-                                                       double time_stamp,
+-                                                       bool has_altitude,
+-                                                       double altitude,
+-                                                       bool has_accuracy,
+-                                                       double accuracy,
+-                                                       bool has_heading,
+-                                                       double heading,
+-                                                       bool has_speed,
+-                                                       double speed,
+-                                                       bool is_precise) {
++void LocationApiAdapterAndroid::OnNewLocationAvailable(
++    double latitude,
++    double longitude,
++    double time_stamp,
++    bool has_altitude,
++    double altitude,
++    bool has_accuracy,
++    double accuracy,
++    bool has_heading,
++    double heading,
++    bool has_speed,
++    double speed,
++    bool is_precise,
++    int64_t elapsed_realtime_nanos,
++    bool is_last_known) {
+   auto position = mojom::Geoposition::New();
+   position->latitude = latitude;
+   position->longitude = longitude;
+@@ -107,6 +116,15 @@ void LocationApiAdapterAndroid::OnNewLocationAvailable(double latitude,
+   if (has_speed)
+     position->speed = speed;
+   position->is_precise = is_precise;
++  if (base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission)) {
++    // Browser-only provenance: when the fix was measured, as time since boot.
++    if (elapsed_realtime_nanos > 0) {
++      position->measured_since_boot =
++          base::Nanoseconds(elapsed_realtime_nanos);
++    }
++    position->is_last_known = is_last_known;
++  }
+ 
+   LocationApiAdapterAndroid* self = GetInstance();
+   self->task_runner_->PostTask(
+diff --git a/services/device/geolocation/location_api_adapter_android.h b/services/device/geolocation/location_api_adapter_android.h
+--- a/services/device/geolocation/location_api_adapter_android.h
++++ b/services/device/geolocation/location_api_adapter_android.h
+@@ -55,7 +55,9 @@ class LocationApiAdapterAndroid {
+                                      double heading,
+                                      bool has_speed,
+                                      double speed,
+-                                     bool is_precise);
++                                     bool is_precise,
++                                     int64_t elapsed_realtime_nanos,
++                                     bool is_last_known);
+   static void OnNewErrorAvailable(
+       JNIEnv* env,
+       const base::android::JavaRef<jstring>& message);
+diff --git a/services/device/public/mojom/geoposition.mojom b/services/device/public/mojom/geoposition.mojom
+--- a/services/device/public/mojom/geoposition.mojom
++++ b/services/device/public/mojom/geoposition.mojom
+@@ -51,6 +51,15 @@ struct Geoposition {
+   // value is true because all created position are considered precise
+   // before the feature of `kApproximateGeolocationPermission`.
+   bool is_precise = true;
++  // Provenance with approximate location, for the browser only; it is removed
++  // before a result reaches a page. Set by the Android provider: when the fix
++  // was measured, as time since boot (Location.getElapsedRealtimeNanos()), null
++  // for a fix from anywhere else; and whether it is Android's last known
++  // location, which no newer fix follows. Set by DevTools: whether the
++  // position is an emulated one.
++  mojo_base.mojom.TimeDelta? measured_since_boot;
++  bool is_last_known = false;
++  bool is_emulated = false;
+ };
+ 
+ // Error codes shared between W3C geolocation specification and platform
+diff --git a/tools/metrics/histograms/metadata/history/enums.xml b/tools/metrics/histograms/metadata/history/enums.xml
+--- a/tools/metrics/histograms/metadata/history/enums.xml
++++ b/tools/metrics/histograms/metadata/history/enums.xml
+@@ -71,6 +71,7 @@ chromium-metrics-reviews@google.com.
+   <int value="18" label="kPrefetchCache"/>
+   <int value="19" label="kPrerenderCache"/>
+   <int value="20" label="kDownloads"/>
++  <int value="21" label="kApproximateLocation"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//tools/metrics/histograms/metadata/history/histograms.xml:History.ClearBrowsingData.Duration.Task.Task) -->
+diff --git a/tools/metrics/histograms/metadata/history/histograms.xml b/tools/metrics/histograms/metadata/history/histograms.xml
+--- a/tools/metrics/histograms/metadata/history/histograms.xml
++++ b/tools/metrics/histograms/metadata/history/histograms.xml
+@@ -323,6 +323,7 @@ chromium-metrics-reviews@google.com.
+ <!-- LINT.IfChange(History.ClearBrowsingData.Duration.Task.Task) -->
+ 
+   <token key="Task">
++    <variant name="ApproximateLocation" summary="ApproximateLocation"/>
+     <variant name="AuthCache" summary="AuthCache"/>
+     <variant name="ChannelIds" summary="ChannelIds"/>
+     <variant name="CodeCaches" summary="CodeCaches"/>
+--

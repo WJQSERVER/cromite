@@ -26,7 +26,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -177,6 +177,7 @@
+@@ -178,6 +178,7 @@
  #include "components/sensitive_content/features.h"
  #include "components/services/storage/dom_storage/features.h"
  #include "components/sessions/core/command_storage_features.h"

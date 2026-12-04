@@ -21,7 +21,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -3482,7 +3482,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -3458,7 +3458,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
              return true;
          }
  
@@ -33,7 +33,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateImpl.java
-@@ -618,7 +618,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
+@@ -614,7 +614,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
  
          // The id {@code R.id.extensions_menu_id} is used for both when this flag is enabled and
          // disabled but in different context.
@@ -95,7 +95,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Mor
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-@@ -67,7 +67,6 @@ import org.chromium.chrome.browser.supervised_user.AndroidParentalControlsBridge
+@@ -68,7 +68,6 @@ import org.chromium.chrome.browser.supervised_user.AndroidParentalControlsBridge
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
  import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -103,7 +103,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
  import org.chromium.chrome.browser.toolbar.ToolbarManager;
  import org.chromium.chrome.browser.toolbar.menu_button.MenuItemState;
  import org.chromium.chrome.browser.toolbar.top.ToolbarUtils;
-@@ -519,6 +518,11 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -520,6 +519,11 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
              modelList.add(buildReaderModeItem(currentTab, shouldShowIconBeforeItem));
          }
  
@@ -115,7 +115,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
          // Open with ...
          if (shouldShowOpenWithItem(currentTab)) {
              modelList.add(buildOpenWithItem(currentTab, shouldShowIconBeforeItem));
-@@ -1293,7 +1297,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -1295,7 +1299,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
                          submenuItems.add(buildPageInfoItem(currentTab, /* showIcon= */ false));
                      }
  

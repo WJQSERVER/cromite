@@ -31,12 +31,11 @@ Require: Content-settings-infrastructure.patch
  .../core/frame/screen_metrics_emulator.cc     |  24 +++-
  .../core/frame/screen_metrics_emulator.h      |  14 ++
  .../core/frame/web_frame_widget_impl.cc       |   9 ++
- .../core/frame/web_remote_frame_impl.cc       |   3 +-
  .../blink/renderer/core/input/touch.cc        |  17 ++-
  third_party/blink/renderer/core/page/page.cc  | 130 ++++++++++++++++++
  third_party/blink/renderer/core/page/page.h   |  10 ++
  .../renderer/core/style/computed_style.h      |   6 +
- 27 files changed, 508 insertions(+), 22 deletions(-)
+ 26 files changed, 506 insertions(+), 21 deletions(-)
  create mode 100644 components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/impl/BromiteViewportContentSetting.java
  create mode 100644 components/browser_ui/strings/bromite_content_settings/viewport.grdp
  create mode 100644 components/content_settings/core/browser/bromite_content_settings/viewport.inc
@@ -222,7 +221,7 @@ new file mode 100644
 diff --git a/components/guest_view/browser/guest_view_base.cc b/components/guest_view/browser/guest_view_base.cc
 --- a/components/guest_view/browser/guest_view_base.cc
 +++ b/components/guest_view/browser/guest_view_base.cc
-@@ -698,6 +698,14 @@ void GuestViewBase::AttachToOuterWebContentsFrame(
+@@ -766,6 +766,14 @@ void GuestViewBase::AttachToOuterWebContentsFrame(
      std::move(attachment_callback).Run();
    }
  
@@ -293,7 +292,7 @@ diff --git a/third_party/blink/public/common/widget/device_emulation_params.h b/
 diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_party/blink/renderer/core/css/css_properties.json5
 --- a/third_party/blink/renderer/core/css/css_properties.json5
 +++ b/third_party/blink/renderer/core/css/css_properties.json5
-@@ -4793,6 +4793,7 @@
+@@ -4838,6 +4838,7 @@
      },
      {
        name: "opacity",
@@ -301,7 +300,7 @@ diff --git a/third_party/blink/renderer/core/css/css_properties.json5 b/third_pa
        property_methods: ["CSSValueFromComputedStyleInternal"],
        parse_helper: "ConsumeAlphaValue",
        interpolable: true,
-@@ -4802,7 +4803,6 @@
+@@ -4847,7 +4848,6 @@
        field_template: "primitive",
        default_value: "1.0",
        type_name: "float",
@@ -331,7 +330,7 @@ diff --git a/third_party/blink/renderer/core/css/media_values.cc b/third_party/b
 diff --git a/third_party/blink/renderer/core/css/resolver/style_resolver.cc b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 --- a/third_party/blink/renderer/core/css/resolver/style_resolver.cc
 +++ b/third_party/blink/renderer/core/css/resolver/style_resolver.cc
-@@ -2615,7 +2615,12 @@ ComputedStyleBuilder StyleResolver::InitialStyleBuilderForElement() const {
+@@ -2617,7 +2617,12 @@ ComputedStyleBuilder StyleResolver::InitialStyleBuilderForElement() const {
    ComputedStyleBuilder builder = CreateComputedStyleBuilder();
    builder.SetRtlOrdering(GetDocument().VisuallyOrdered() ? EOrder::kVisual
                                                           : EOrder::kLogical);
@@ -429,7 +428,7 @@ diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_p
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1705,6 +1705,13 @@ int LocalDOMWindow::outerHeight() const {
+@@ -1704,6 +1704,13 @@ int LocalDOMWindow::outerHeight() const {
      return innerHeight();
    }
  
@@ -443,7 +442,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_p
    Page* page = frame->GetPage();
    if (!page) {
      return 0;
-@@ -1737,6 +1744,13 @@ int LocalDOMWindow::outerWidth() const {
+@@ -1736,6 +1743,13 @@ int LocalDOMWindow::outerWidth() const {
      return innerWidth();
    }
  
@@ -457,7 +456,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_p
    Page* page = frame->GetPage();
    if (!page) {
      return 0;
-@@ -1960,11 +1974,20 @@ CSSStyleDeclaration* LocalDOMWindow::getComputedStyle(
+@@ -1959,11 +1973,20 @@ CSSStyleDeclaration* LocalDOMWindow::getComputedStyle(
  }
  
  double LocalDOMWindow::devicePixelRatio() const {
@@ -480,7 +479,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_p
  }
  
  ScriptPromise<ScrollResult> LocalDOMWindow::scrollBy(ScriptState* script_state,
-@@ -2608,6 +2631,24 @@ DOMWindow* LocalDOMWindow::open(v8::Isolate* isolate,
+@@ -2561,6 +2584,24 @@ DOMWindow* LocalDOMWindow::open(v8::Isolate* isolate,
      result.frame->Navigate(frame_request, WebFrameLoadType::kStandard);
    }
  
@@ -505,7 +504,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_p
    // TODO(japhet): window-open-noopener.html?_top and several tests in
    // html/browsers/windows/browsing-context-names/ appear to require that
    // the special case target names (_top, _parent, _self) ignore opener
-@@ -2662,6 +2703,14 @@ DOMWindow* LocalDOMWindow::openPictureInPictureWindow(
+@@ -2615,6 +2656,14 @@ DOMWindow* LocalDOMWindow::openPictureInPictureWindow(
    DCHECK(result.new_window);
  
    result.frame->Navigate(frame_request, WebFrameLoadType::kStandard);
@@ -523,7 +522,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_p
 diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/blink/renderer/core/frame/local_frame.cc
 --- a/third_party/blink/renderer/core/frame/local_frame.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame.cc
-@@ -1749,6 +1749,10 @@ void LocalFrame::RestoreScrollOffsets() {
+@@ -1743,6 +1743,10 @@ void LocalFrame::RestoreScrollOffsets() {
    saved_scroll_offsets_ = nullptr;
  }
  
@@ -534,7 +533,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/
  void LocalFrame::SetLayoutZoomFactor(float factor) {
    SetZoomFactors(factor, text_zoom_factor_, css_zoom_factor_);
  }
-@@ -1935,13 +1939,16 @@ mojom::blink::DevicePostureType LocalFrame::GetDevicePosture() {
+@@ -1929,13 +1933,16 @@ mojom::blink::DevicePostureType LocalFrame::GetDevicePosture() {
    return mojo_handler_->GetDevicePosture();
  }
  
@@ -555,7 +554,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/
    return ratio;
  }
  
-@@ -3671,6 +3678,11 @@ void LocalFrame::SetScaleFactor(float scale_factor) {
+@@ -3667,6 +3674,11 @@ void LocalFrame::SetScaleFactor(float scale_factor) {
    DCHECK(!GetDocument() || !GetDocument()->Printing());
    DCHECK(IsMainFrame());
  
@@ -570,7 +569,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.cc b/third_party/
 diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/blink/renderer/core/frame/local_frame.h
 --- a/third_party/blink/renderer/core/frame/local_frame.h
 +++ b/third_party/blink/renderer/core/frame/local_frame.h
-@@ -447,7 +447,8 @@ class CORE_EXPORT LocalFrame final
+@@ -455,7 +455,8 @@ class CORE_EXPORT LocalFrame final
    void SetInViewSourceMode(bool = true);
  
    void SetLayoutZoomFactor(float);
@@ -580,7 +579,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/b
    void SetTextZoomFactor(float);
    float TextZoomFactor() const { return text_zoom_factor_; }
    void SetCssZoomFactor(float);
-@@ -456,7 +457,7 @@ class CORE_EXPORT LocalFrame final
+@@ -464,7 +465,7 @@ class CORE_EXPORT LocalFrame final
                        float text_zoom_factor,
                        float css_zoom_factor);
  
@@ -589,7 +588,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/b
  
    // Informs the local root's document and its local descendant subtree that a
    // media query value changed.
-@@ -1151,6 +1152,7 @@ class CORE_EXPORT LocalFrame final
+@@ -1149,6 +1150,7 @@ class CORE_EXPORT LocalFrame final
    unsigned did_run_detach_impl_ : 1 = false;
  
    float layout_zoom_factor_;
@@ -600,7 +599,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame.h b/third_party/b
 diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 --- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-@@ -605,7 +605,10 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
+@@ -623,7 +623,10 @@ void LocalFrameMojoHandler::NotifyVirtualKeyboardOverlayRect(
    const float window_to_viewport_factor =
        page->GetChromeClient().WindowToViewportScalar(&local_frame_root, 1.0f);
    const float zoom_factor = local_frame_root.LayoutZoomFactor();
@@ -615,7 +614,7 @@ diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b
 diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
 --- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
 +++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
-@@ -34,6 +34,7 @@ void ScreenMetricsEmulator::Trace(Visitor* vistor) const {
+@@ -30,6 +30,7 @@ void ScreenMetricsEmulator::Trace(Visitor* vistor) const {
  }
  
  void ScreenMetricsEmulator::DisableAndApply() {
@@ -623,7 +622,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/
    frame_widget_->SetScreenMetricsEmulationParameters(false, emulation_params_);
    frame_widget_->SetScreenRects(original_view_screen_rect_,
                                  original_window_screen_rect_);
-@@ -46,7 +47,16 @@ void ScreenMetricsEmulator::DisableAndApply() {
+@@ -42,7 +43,16 @@ void ScreenMetricsEmulator::DisableAndApply() {
  void ScreenMetricsEmulator::ChangeEmulationParams(
      const DeviceEmulationParams& params,
      const mojom::blink::DeviceEmulationCacheBehavior& cache_behavior) {
@@ -640,7 +639,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/
    Apply(cache_behavior);
  }
  
-@@ -110,6 +120,12 @@ void ScreenMetricsEmulator::Apply(
+@@ -106,6 +116,12 @@ void ScreenMetricsEmulator::Apply(
      // The emulated screen size overrides the real one, and moves the screen's
      // origin to 0,0.
      screen_rect = gfx::Rect(gfx::Size(emulation_params_.screen_size));
@@ -653,7 +652,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/
    } else if (!emulating_desktop()) {
      // For mobile emulation, the screen is adjusted to match the position and
      // size of the widget rect, if not explicitly specified.
-@@ -165,6 +181,9 @@ void ScreenMetricsEmulator::Apply(
+@@ -161,6 +177,9 @@ void ScreenMetricsEmulator::Apply(
    frame_widget_->SetScreenInfoAndSize(emulated_screen_infos,
                                        /*widget_size=*/widget_size,
                                        /*visible_viewport_size=*/widget_size);
@@ -663,7 +662,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/
  }
  
  void ScreenMetricsEmulator::UpdateVisualProperties(
-@@ -198,9 +217,8 @@ void ScreenMetricsEmulator::OnUpdateScreenRects(
+@@ -194,9 +213,8 @@ void ScreenMetricsEmulator::OnUpdateScreenRects(
      const gfx::Rect& window_screen_rect) {
    original_view_screen_rect_ = view_screen_rect;
    original_window_screen_rect_ = window_screen_rect;
@@ -678,7 +677,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/
 diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h b/third_party/blink/renderer/core/frame/screen_metrics_emulator.h
 --- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h
 +++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.h
-@@ -64,6 +64,11 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
+@@ -62,6 +62,11 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
    // Emulated position of the main frame widget (aka view) rect.
    gfx::Point ViewRectOrigin();
  
@@ -690,7 +689,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h b/t
    // Disables emulation and applies non-emulated values to the
    // WebFrameWidgetImpl. Call this before destroying the ScreenMetricsEmulator.
    void DisableAndApply();
-@@ -83,6 +88,8 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
+@@ -81,6 +86,8 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
  
   private:
    bool emulating_desktop() const {
@@ -699,7 +698,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h b/t
      return emulation_params_.screen_type ==
             mojom::blink::EmulatedScreenType::kDesktop;
    }
-@@ -96,6 +103,10 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
+@@ -94,6 +101,10 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
    // Parameters as passed by `WebFrameWidgetImpl::EnableDeviceEmulation()`
    DeviceEmulationParams emulation_params_;
  
@@ -710,7 +709,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h b/t
    // Original values to restore back after emulation ends.
    display::ScreenInfos original_screen_infos_;
    gfx::Size original_widget_size_dips_;
-@@ -105,6 +116,9 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
+@@ -103,6 +114,9 @@ class ScreenMetricsEmulator : public GarbageCollected<ScreenMetricsEmulator> {
    std::vector<gfx::Rect> original_root_viewport_segments_
        ALLOW_DISCOURAGED_TYPE(
            "WebFrameWidgetImpl::SetViewportSegments() uses STL");
@@ -723,7 +722,7 @@ diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h b/t
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
-@@ -2142,6 +2142,15 @@ void WebFrameWidgetImpl::ApplyVisualPropertiesSizing(
+@@ -2208,6 +2208,15 @@ void WebFrameWidgetImpl::ApplyVisualPropertiesSizing(
  
      if (DeviceEmulator() && widget_base_ && !widget_base_->WillBeDestroyed()) {
        DeviceEmulator()->UpdateVisualProperties(visual_properties);
@@ -739,19 +738,6 @@ diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/th
        return;
      }
  
-diff --git a/third_party/blink/renderer/core/frame/web_remote_frame_impl.cc b/third_party/blink/renderer/core/frame/web_remote_frame_impl.cc
---- a/third_party/blink/renderer/core/frame/web_remote_frame_impl.cc
-+++ b/third_party/blink/renderer/core/frame/web_remote_frame_impl.cc
-@@ -359,7 +359,8 @@ void WebRemoteFrameImpl::InitializeFrameVisualProperties(
-   visual_properties.page_scale_factor = ancestor_widget->PageScaleInMainFrame();
-   visual_properties.is_pinch_gesture_active =
-       ancestor_widget->PinchGestureActiveInMainFrame();
--  visual_properties.screen_infos = ancestor_widget->GetOriginalScreenInfos();
-+  // for a cross-site iframe, set the actual (original or emulated) screen infos
-+  visual_properties.screen_infos = ancestor_widget->GetScreenInfos();
-   visual_properties.visible_viewport_size =
-       ancestor_widget->VisibleViewportSize();
-   const std::vector<gfx::Rect>& viewport_segments =
 diff --git a/third_party/blink/renderer/core/input/touch.cc b/third_party/blink/renderer/core/input/touch.cc
 --- a/third_party/blink/renderer/core/input/touch.cc
 +++ b/third_party/blink/renderer/core/input/touch.cc
@@ -796,7 +782,7 @@ diff --git a/third_party/blink/renderer/core/input/touch.cc b/third_party/blink/
 diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/renderer/core/page/page.cc
 --- a/third_party/blink/renderer/core/page/page.cc
 +++ b/third_party/blink/renderer/core/page/page.cc
-@@ -107,6 +107,13 @@
+@@ -108,6 +108,13 @@
  #include "ui/color/color_provider_utils.h"
  #include "ui/gfx/geometry/insets_conversions.h"
  
@@ -810,7 +796,7 @@ diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/re
  namespace blink {
  
  namespace {
-@@ -510,6 +517,12 @@ void Page::TakePropertiesForLocalMainFrameSwap(Page* old_page) {
+@@ -519,6 +526,12 @@ void Page::TakePropertiesForLocalMainFrameSwap(Page* old_page) {
    // frame swaps.
    SetUserAgentPageScaleConstraints(
        old_page->GetPageScaleConstraintsSet().UserAgentConstraints());
@@ -823,7 +809,7 @@ diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/re
  }
  
  LocalFrame* Page::DeprecatedLocalMainFrame() const {
-@@ -1270,7 +1283,124 @@ void Page::UpdateAcceleratedCompositingSettings() {
+@@ -1278,7 +1291,124 @@ void Page::UpdateAcceleratedCompositingSettings() {
    }
  }
  
@@ -951,7 +937,7 @@ diff --git a/third_party/blink/renderer/core/page/page.cc b/third_party/blink/re
 diff --git a/third_party/blink/renderer/core/page/page.h b/third_party/blink/renderer/core/page/page.h
 --- a/third_party/blink/renderer/core/page/page.h
 +++ b/third_party/blink/renderer/core/page/page.h
-@@ -534,6 +534,11 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
+@@ -537,6 +537,11 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
    // related pages will include the new page instead of the old page, etc.
    void TakePropertiesForLocalMainFrameSwap(Page* old_page);
  
@@ -978,7 +964,7 @@ diff --git a/third_party/blink/renderer/core/page/page.h b/third_party/blink/ren
 diff --git a/third_party/blink/renderer/core/style/computed_style.h b/third_party/blink/renderer/core/style/computed_style.h
 --- a/third_party/blink/renderer/core/style/computed_style.h
 +++ b/third_party/blink/renderer/core/style/computed_style.h
-@@ -2093,6 +2093,12 @@ class ComputedStyle final : public ComputedStyleBase {
+@@ -2103,6 +2103,12 @@ class ComputedStyle final : public ComputedStyleBase {
             IsRunningTranslateAnimationOnCompositor();
    }
  

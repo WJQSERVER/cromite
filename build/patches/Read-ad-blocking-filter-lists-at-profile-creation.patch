@@ -22,15 +22,15 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -216,6 +216,7 @@
+@@ -215,6 +215,7 @@
  #include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
  #include "chrome/browser/profile_resetter/triggered_profile_resetter_factory.h"
  #include "chrome/browser/profiles/batch_upload/batch_upload_service_factory.h"
 +#include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/profiles/renderer_updater_factory.h"
  #include "chrome/browser/push_messaging/push_messaging_service_factory.h"
- #include "chrome/browser/reading_list/reading_list_model_factory.h"
-@@ -1612,3 +1613,12 @@ void ChromeBrowserMainExtraPartsProfiles::
+ #include "chrome/browser/reader_mode/reader_mode_service_factory.h"
+@@ -1616,3 +1617,12 @@ void ChromeBrowserMainExtraPartsProfiles::
  void ChromeBrowserMainExtraPartsProfiles::PreProfileInit() {
    EnsureBrowserContextKeyedServiceFactoriesBuilt();
  }

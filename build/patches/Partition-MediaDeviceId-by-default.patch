@@ -39,7 +39,7 @@ diff --git a/content/browser/media/media_devices_util.cc b/content/browser/media
 diff --git a/content/browser/renderer_host/media/media_devices_manager.cc b/content/browser/renderer_host/media/media_devices_manager.cc
 --- a/content/browser/renderer_host/media/media_devices_manager.cc
 +++ b/content/browser/renderer_host/media/media_devices_manager.cc
-@@ -1241,6 +1241,11 @@ void MediaDevicesManager::OnDevicesEnumeratedAndRanked(
+@@ -1323,6 +1323,11 @@ void MediaDevicesManager::OnDevicesEnumeratedAndRanked(
        }
      }
    }

@@ -31,7 +31,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java b/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java
 --- a/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java
 +++ b/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java
-@@ -111,7 +111,7 @@ public class SupportLibWebViewChromiumFactory
+@@ -113,7 +113,7 @@ public class SupportLibWebViewChromiumFactory
                  Features.GET_COOKIE_INFO,
                  Features.WEB_MESSAGE_ARRAY_BUFFER,
                  Features.IMAGE_DRAG_DROP,
@@ -95,7 +95,7 @@ diff --git a/content/browser/client_hints/client_hints.cc b/content/browser/clie
  #include "ui/display/display.h"
  #include "ui/display/screen.h"
  #include "url/origin.h"
-@@ -603,10 +604,21 @@ bool IsClientHintEnabled(const ClientHintsExtendedData& data,
+@@ -602,10 +603,21 @@ bool IsClientHintEnabled(const ClientHintsExtendedData& data,
  
  bool IsClientHintAllowed(const ClientHintsExtendedData& data,
                           WebClientHintsType type) {
@@ -119,7 +119,7 @@ diff --git a/content/browser/client_hints/client_hints.cc b/content/browser/clie
        network::GetClientHintToPolicyFeatureMap().at(type),
        data.resource_origin));
  }
-@@ -631,6 +643,7 @@ bool IsJavascriptEnabled(FrameTreeNode* frame_tree_node) {
+@@ -630,6 +642,7 @@ bool IsJavascriptEnabled(FrameTreeNode* frame_tree_node) {
  void UpdateIFramePermissionsPolicyWithDelegationSupportForClientHints(
      ClientHintsExtendedData& data,
      const network::ParsedPermissionsPolicy& container_policy) {
@@ -156,7 +156,7 @@ new file mode 100644
 diff --git a/net/http/http_network_transaction.cc b/net/http/http_network_transaction.cc
 --- a/net/http/http_network_transaction.cc
 +++ b/net/http/http_network_transaction.cc
-@@ -128,6 +128,7 @@ const size_t kMaxRestarts = 32;
+@@ -148,6 +148,7 @@ bool AreUsingSameProxyChain(const ProxyInfo& a, const ProxyInfo& b) {
  
  // Returns true when Early Hints are allowed on the given protocol.
  bool EarlyHintsAreAllowedOn(HttpConnectionInfo connection_info) {
@@ -167,7 +167,7 @@ diff --git a/net/http/http_network_transaction.cc b/net/http/http_network_transa
 diff --git a/services/network/public/cpp/client_hints.cc b/services/network/public/cpp/client_hints.cc
 --- a/services/network/public/cpp/client_hints.cc
 +++ b/services/network/public/cpp/client_hints.cc
-@@ -111,7 +111,7 @@ const DecodeMap& GetDecodeMap() {
+@@ -57,7 +57,7 @@ constexpr auto kDecodeMap = MakeDecodeMap();
  }  // namespace
  
  std::optional<std::vector<network::mojom::WebClientHintsType>>
@@ -271,7 +271,7 @@ diff --git a/third_party/blink/renderer/core/loader/frame_fetch_context.cc b/thi
    // For subresource requests, sending the hint in the fetch request based on
    // the permissions policy.
    if (!policy.IsFeatureEnabledForOrigin(
-@@ -730,7 +732,7 @@ void FrameFetchContext::AddClientHintsIfNecessary(
+@@ -727,7 +729,7 @@ void FrameFetchContext::AddClientHintsIfNecessary(
    }
  
    // Only send User Agent hints if the info is available
@@ -283,7 +283,7 @@ diff --git a/third_party/blink/renderer/core/loader/frame_fetch_context.cc b/thi
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-@@ -763,6 +763,11 @@
+@@ -779,6 +779,11 @@
        name: "AriaNotifyV2",
        status: {"Android": "test", "Win": "test", "Mac": "test", "Linux": "test"},
      },

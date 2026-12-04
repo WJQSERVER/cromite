@@ -98,7 +98,6 @@ Disable-text-fragments-by-default.patch
 disable-WebView-variations-support.patch
 Enable-network-isolation-features.patch
 Revert-flags-remove-num-raster-threads.patch
-webview-Hard-no-to-persistent-histograms.patch
 Ignore-enterprise-policies-for-secure-DNS.patch
 Add-menu-item-to-bookmark-all-tabs.patch
 Re-introduce-modal-dialog-flag-to-close-all-tabs.patch
@@ -161,7 +160,6 @@ WIN-enable-pdf-plugin.patch
 WIN-disable-annotate-downloads.patch
 Enable-HighEfficiencyMode-by-default.patch
 WIN-Disable-TabHoverCard-images.patch
-WIN-Fix-log-to-file.patch
 WIN-Disable-updater.patch
 WIN-Add-some-prefs-to-secure-preferences.patch
 WIN-Disable-search-for-image.patch
@@ -203,7 +201,6 @@ Add-webGL-site-setting.patch
 Add-webRTC-site-settings.patch
 Show-site-settings-for-cookies-javascript-and-ads.patch
 Viewport-Protection-flag.patch
-Revert-remove-allowscript-content-setting-secondary-url.patch
 Timezone-customization.patch
 Change-popup-site-setting.patch
 Disable-speechSynthesis-getVoices-API.patch
@@ -351,5 +348,6 @@ Show-page-info-from-the-address-bar.patch
 Use-the-ads-site-setting-as-the-allowed-sites-list.patch
 Give-the-ad-blocking-subpages-a-settings-page-title.patch
 Let-the-keyboard-reach-every-remove-button-in-ad-blocking-lists.patch
+Coarsen-approximate-location-when-precise-is-granted.patch
 
 # extension patches

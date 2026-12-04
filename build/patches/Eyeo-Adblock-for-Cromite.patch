@@ -182,7 +182,7 @@ diff --git a/chrome/android/java/res/xml/main_preferences.xml b/chrome/android/j
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java
-@@ -961,6 +961,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
+@@ -1050,6 +1050,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
                                  R.string.prefs_section_account_and_google_services,
                                  ManageSyncSettings.class.getName());
                      }
@@ -1270,7 +1270,7 @@ diff --git a/chrome/browser/adblock/android/java/src/org/chromium/chrome/browser
 diff --git a/chrome/browser/android/tab_features.cc b/chrome/browser/android/tab_features.cc
 --- a/chrome/browser/android/tab_features.cc
 +++ b/chrome/browser/android/tab_features.cc
-@@ -269,7 +269,9 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
+@@ -268,7 +268,9 @@ TabFeatures::TabFeatures(content::WebContents* web_contents, Profile* profile) {
    auto* original_profile = profile->GetOriginalProfile();
    adblock::EnsureBackgroundServicesStarted(original_profile);
    adblock::RegisterAdblockWebContentObserver<
@@ -1314,7 +1314,7 @@ diff --git a/chrome/browser/android/thin_webview/chrome_thin_webview_initializer
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -7100,7 +7100,9 @@ ChromeContentBrowserClient::
+@@ -7140,7 +7140,9 @@ ChromeContentBrowserClient::
  }
  
  bool ChromeContentBrowserClient::WillInterceptWebSocket(
@@ -1325,7 +1325,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
    if (!frame) {
      return false;
-@@ -7135,9 +7137,11 @@ ChromeContentBrowserClient::GetWebSocketOptions(
+@@ -7175,9 +7177,11 @@ ChromeContentBrowserClient::GetWebSocketOptions(
  }
  
  void ChromeContentBrowserClient::CreateWebSocket(
@@ -1340,7 +1340,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 diff --git a/chrome/browser/chrome_content_browser_client.h b/chrome/browser/chrome_content_browser_client.h
 --- a/chrome/browser/chrome_content_browser_client.h
 +++ b/chrome/browser/chrome_content_browser_client.h
-@@ -742,13 +742,17 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
+@@ -752,13 +752,17 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
        int64_t navigation_id,
        scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner)
        override;
@@ -1601,7 +1601,7 @@ diff --git a/chrome/browser/extensions/api/eyeo_filtering_private/eyeo_filtering
 diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -304,7 +304,6 @@
+@@ -303,7 +303,6 @@
  #include "chrome/common/buildflags.h"
  #include "chrome/common/chrome_features.h"
  #include "components/adblock/content/browser/factories/adblock_request_throttle_factory.h"
@@ -1609,7 +1609,7 @@ diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
  #include "components/adblock/content/browser/factories/content_security_policy_injector_factory.h"
  #include "components/adblock/content/browser/factories/element_hider_factory.h"
  #include "components/adblock/content/browser/factories/resource_classification_runner_factory.h"
-@@ -1052,7 +1051,6 @@ void ChromeBrowserMainExtraPartsProfiles::
+@@ -1057,7 +1056,6 @@ void ChromeBrowserMainExtraPartsProfiles::
    FederatedIdentityApiPermissionContextFactory::GetInstance();
    FederatedIdentityAutoReauthnPermissionContextFactory::GetInstance();
    FederatedIdentityPermissionContextFactory::GetInstance();
@@ -13293,7 +13293,7 @@ diff --git a/content/browser/websockets/websocket_connector_impl.cc b/content/br
 diff --git a/content/public/browser/content_browser_client.cc b/content/public/browser/content_browser_client.cc
 --- a/content/public/browser/content_browser_client.cc
 +++ b/content/public/browser/content_browser_client.cc
-@@ -1134,7 +1134,7 @@ void ContentBrowserClient::WillCreateURLLoaderFactory(
+@@ -1152,7 +1152,7 @@ void ContentBrowserClient::WillCreateURLLoaderFactory(
    DCHECK(browser_context);
  }
  
@@ -13302,7 +13302,7 @@ diff --git a/content/public/browser/content_browser_client.cc b/content/public/b
    return false;
  }
  
-@@ -1151,9 +1151,11 @@ ContentBrowserClient::GetWebSocketOptions(RenderFrameHost* frame) {
+@@ -1169,9 +1169,11 @@ ContentBrowserClient::GetWebSocketOptions(RenderFrameHost* frame) {
  }
  
  void ContentBrowserClient::CreateWebSocket(
@@ -13317,7 +13317,7 @@ diff --git a/content/public/browser/content_browser_client.cc b/content/public/b
 diff --git a/content/public/browser/content_browser_client.h b/content/public/browser/content_browser_client.h
 --- a/content/public/browser/content_browser_client.h
 +++ b/content/public/browser/content_browser_client.h
-@@ -2038,7 +2038,9 @@ class CONTENT_EXPORT ContentBrowserClient {
+@@ -2066,7 +2066,9 @@ class CONTENT_EXPORT ContentBrowserClient {
        bool is_for_network_service);
  
    // Returns true when the embedder wants to intercept a websocket connection.
@@ -13328,7 +13328,7 @@ diff --git a/content/public/browser/content_browser_client.h b/content/public/br
  
    struct CONTENT_EXPORT WebSocketOptions {
      WebSocketOptions();
-@@ -2073,9 +2075,11 @@ class CONTENT_EXPORT ContentBrowserClient {
+@@ -2101,9 +2103,11 @@ class CONTENT_EXPORT ContentBrowserClient {
    // Always called on the UI thread and only when the Network Service is
    // enabled.
    virtual void CreateWebSocket(
@@ -13374,7 +13374,7 @@ new file mode 100644
 diff --git a/third_party/blink/renderer/core/css/style_engine.cc b/third_party/blink/renderer/core/css/style_engine.cc
 --- a/third_party/blink/renderer/core/css/style_engine.cc
 +++ b/third_party/blink/renderer/core/css/style_engine.cc
-@@ -654,6 +654,14 @@ void StyleEngine::PrepareUpdateActiveStyleSheetsInShadow(
+@@ -657,6 +657,14 @@ void StyleEngine::PrepareUpdateActiveStyleSheetsInShadow(
    collection->PrepareUpdateActiveStyleSheets();
  }
  
@@ -13448,7 +13448,7 @@ diff --git a/third_party/blink/renderer/core/exported/web_document.cc b/third_pa
 diff --git a/third_party/blink/renderer/core/html/html_element.cc b/third_party/blink/renderer/core/html/html_element.cc
 --- a/third_party/blink/renderer/core/html/html_element.cc
 +++ b/third_party/blink/renderer/core/html/html_element.cc
-@@ -3793,13 +3793,7 @@ void HTMLElement::setSpellcheck(bool enable) {
+@@ -3802,13 +3802,7 @@ void HTMLElement::setSpellcheck(bool enable) {
  }
  
  void HTMLElement::click() {

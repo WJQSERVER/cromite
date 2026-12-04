@@ -11,28 +11,28 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  android_webview/common/aw_content_client.cc   |  2 ++
  android_webview/nonembedded/BUILD.gn          |  2 --
  ...eddedFastVariationsSeedSafeModeAction.java |  2 --
- ...SafeModeVariationsSeedContentProvider.java |  5 ----
+ ...SafeModeVariationsSeedContentProvider.java |  5 ---
  .../services/VariationsSeedServer.java        |  2 --
  .../metrics/chrome_browser_sampling_trials.cc |  4 +++
  .../net/system_network_context_manager.cc     |  2 --
  .../origin_trials/origin_trials_factory.cc    |  1 +
- components/ukm/ukm_recorder_impl.cc           |  3 +++
+ components/ukm/ukm_recorder_impl.cc           |  3 ++
  .../firstrun/VariationsSeedBridge.java        |  2 +-
- .../firstrun/VariationsSeedFetcher.java       | 25 ++-----------------
+ .../firstrun/VariationsSeedFetcher.java       | 33 ++-----------------
  components/variations/net/BUILD.gn            |  2 --
  .../variations/net/variations_http_headers.cc |  2 +-
  .../net/variations_url_loader_throttle.cc     |  1 +
- .../service/variations_field_trial_creator.cc |  6 ++---
- .../variations/service/variations_service.cc  | 21 ++++------------
- .../browser/loader/url_loader_throttles.cc    |  7 ------
+ .../service/variations_field_trial_creator.cc |  6 ++--
+ .../variations/service/variations_service.cc  | 21 +++---------
+ .../browser/loader/url_loader_throttles.cc    |  7 ----
  .../origin_trials/origin_trials_utils.cc      |  2 +-
  .../renderer_host/navigation_request.cc       |  1 +
- .../variations_render_thread_observer.cc      |  8 ------
+ .../variations_render_thread_observer.cc      |  8 -----
  .../Disable-fetching-of-all-field-trials.inc  |  1 +
  .../Disable-fetching-of-all-field-trials.inc  |  1 +
- .../renderer/core/loader/document_loader.cc   |  7 ------
+ .../renderer/core/loader/document_loader.cc   |  7 ----
  .../platform/loader/fetch/resource_request.h  |  1 -
- 25 files changed, 28 insertions(+), 83 deletions(-)
+ 25 files changed, 28 insertions(+), 91 deletions(-)
  create mode 100644 cromite_flags/net/base/features_cc/Disable-fetching-of-all-field-trials.inc
  create mode 100644 cromite_flags/services/network/public/cpp/features_cc/Disable-fetching-of-all-field-trials.inc
 
@@ -146,7 +146,7 @@ diff --git a/chrome/browser/metrics/chrome_browser_sampling_trials.cc b/chrome/b
 diff --git a/chrome/browser/net/system_network_context_manager.cc b/chrome/browser/net/system_network_context_manager.cc
 --- a/chrome/browser/net/system_network_context_manager.cc
 +++ b/chrome/browser/net/system_network_context_manager.cc
-@@ -982,8 +982,6 @@ void SystemNetworkContextManager::AddSSLConfigToNetworkContextParams(
+@@ -984,8 +984,6 @@ void SystemNetworkContextManager::AddSSLConfigToNetworkContextParams(
  
  void SystemNetworkContextManager::ConfigureDefaultNetworkContextParams(
      network::mojom::NetworkContextParams* network_context_params) {
@@ -194,7 +194,7 @@ diff --git a/components/variations/android/java/src/org/chromium/components/vari
 diff --git a/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java b/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java
 --- a/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java
 +++ b/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java
-@@ -521,28 +521,7 @@ public class VariationsSeedFetcher {
+@@ -569,36 +569,7 @@ public class VariationsSeedFetcher {
          assert !ThreadUtils.runningOnUiThread();
          // Prevent multiple simultaneous fetches
          synchronized (sLock) {
@@ -202,9 +202,17 @@ diff --git a/components/variations/android/java/src/org/chromium/components/vari
 -                return;
 -            }
 -
+-            // Use DeviceInfo.isDesktop() to determine the platform to fetch a seed for, since the
+-            // variations platform is a device-level OS property rather than a dynamic UI
+-            // affordance (crbug.com/567605929).
+-            @VariationsPlatform
+-            int platform =
+-                    DeviceInfo.isDesktop() // nocheck
+-                            ? VariationsPlatform.ANDROID_DESKTOP
+-                            : VariationsPlatform.ANDROID;
 -            SeedFetchParameters params =
 -                    SeedFetchParameters.Builder.newBuilder()
--                            .setPlatform(VariationsSeedFetcher.VariationsPlatform.ANDROID)
+-                            .setPlatform(platform)
 -                            .setRestrictMode(null)
 -                            .setMilestone(milestone)
 -                            .setChannel(channel)
@@ -224,7 +232,7 @@ diff --git a/components/variations/android/java/src/org/chromium/components/vari
              // VARIATIONS_INITIALIZED_PREF should still be set to true when exceptions occur
              ContextUtils.getAppSharedPreferences()
                      .edit()
-@@ -610,7 +589,7 @@ public class VariationsSeedFetcher {
+@@ -666,7 +637,7 @@ public class VariationsSeedFetcher {
       * @return the object holds the request result and seed data with its related header fields.
       */
      @SuppressWarnings("Finally")
@@ -271,7 +279,7 @@ diff --git a/components/variations/net/variations_url_loader_throttle.cc b/compo
 diff --git a/components/variations/service/variations_field_trial_creator.cc b/components/variations/service/variations_field_trial_creator.cc
 --- a/components/variations/service/variations_field_trial_creator.cc
 +++ b/components/variations/service/variations_field_trial_creator.cc
-@@ -130,6 +130,7 @@ Study::CpuArchitecture GetCurrentCpuArchitecture() {
+@@ -131,6 +131,7 @@ Study::CpuArchitecture GetCurrentCpuArchitecture() {
  }
  
  #if BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
@@ -280,7 +288,7 @@ diff --git a/components/variations/service/variations_field_trial_creator.cc b/c
  // testing/variations/fieldtrial_testing_config.json should be applied. If the
  // "disable_fieldtrial_testing_config" GN flag is set to true, then the testing
 @@ -375,9 +376,6 @@ bool VariationsFieldTrialCreator::SetUpFieldTrials(
-         metrics_state_manager->GetLowEntropySource());
+     http_header_provider->SetLowEntropySourceValue(low_entropy_source_value);
    }
  
 -  platform_field_trials->SetUpClientSideFieldTrials(
@@ -308,7 +316,7 @@ diff --git a/components/variations/service/variations_field_trial_creator.cc b/c
 diff --git a/components/variations/service/variations_service.cc b/components/variations/service/variations_service.cc
 --- a/components/variations/service/variations_service.cc
 +++ b/components/variations/service/variations_service.cc
-@@ -282,22 +282,7 @@ bool GetInstanceManipulations(const net::HttpResponseHeaders* headers,
+@@ -290,22 +290,7 @@ bool GetInstanceManipulations(const net::HttpResponseHeaders* headers,
  // Variations seed fetching is only enabled in official Chrome builds, if a URL
  // is specified on the command line, and for testing.
  bool IsFetchingEnabled() {
@@ -332,7 +340,7 @@ diff --git a/components/variations/service/variations_service.cc b/components/va
  }
  
  // Returns the already downloaded first run seed, and clear the seed from the
-@@ -776,6 +761,10 @@ void VariationsService::DoFetchFromURL(const GURL& url,
+@@ -786,6 +771,10 @@ void VariationsService::DoFetchFromURL(const GURL& url,
    DCHECK(IsFetchingEnabled());
    DCHECK(!pending_seed_request_);
  
@@ -346,7 +354,7 @@ diff --git a/components/variations/service/variations_service.cc b/components/va
 diff --git a/content/browser/loader/url_loader_throttles.cc b/content/browser/loader/url_loader_throttles.cc
 --- a/content/browser/loader/url_loader_throttles.cc
 +++ b/content/browser/loader/url_loader_throttles.cc
-@@ -53,8 +53,6 @@ CreateContentBrowserURLLoaderThrottles(
+@@ -51,8 +51,6 @@ CreateContentBrowserURLLoaderThrottles(
    // TODO(crbug.com/40135370): Consider whether we want to use the WebContents
    // to determine the value for variations::Owner. Alternatively, this is the
    // browser side, and we might be fine with Owner::kUnknown.
@@ -355,7 +363,7 @@ diff --git a/content/browser/loader/url_loader_throttles.cc b/content/browser/lo
  
    ClientHintsControllerDelegate* client_hint_delegate =
        browser_context->GetClientHintsControllerDelegate();
-@@ -152,11 +150,6 @@ CreateContentBrowserURLLoaderThrottlesForKeepAlive(
+@@ -140,11 +138,6 @@ CreateContentBrowserURLLoaderThrottlesForKeepAlive(
    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles =
        GetContentClient()->browser()->CreateURLLoaderThrottlesForKeepAlive(
            browser_context, frame_tree_node_id);
@@ -382,7 +390,7 @@ diff --git a/content/browser/origin_trials/origin_trials_utils.cc b/content/brow
 diff --git a/content/browser/renderer_host/navigation_request.cc b/content/browser/renderer_host/navigation_request.cc
 --- a/content/browser/renderer_host/navigation_request.cc
 +++ b/content/browser/renderer_host/navigation_request.cc
-@@ -881,6 +881,7 @@ void PersistOriginTrialsFromHeaders(
+@@ -882,6 +882,7 @@ void PersistOriginTrialsFromHeaders(
      const network::mojom::URLResponseHead* response,
      BrowserContext* browser_context,
      ukm::SourceId source_id) {
@@ -440,7 +448,7 @@ diff --git a/third_party/blink/renderer/core/loader/document_loader.cc b/third_p
 diff --git a/third_party/blink/renderer/platform/loader/fetch/resource_request.h b/third_party/blink/renderer/platform/loader/fetch/resource_request.h
 --- a/third_party/blink/renderer/platform/loader/fetch/resource_request.h
 +++ b/third_party/blink/renderer/platform/loader/fetch/resource_request.h
-@@ -552,7 +552,6 @@ class PLATFORM_EXPORT ResourceRequestHead {
+@@ -550,7 +550,6 @@ class PLATFORM_EXPORT ResourceRequestHead {
    }
    void SetTrustTokenParams(
        std::optional<network::mojom::blink::TrustTokenParams> params) {

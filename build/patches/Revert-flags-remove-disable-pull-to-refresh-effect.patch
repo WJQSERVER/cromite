@@ -21,7 +21,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/browser/flag-metadata.json b/chrome/browser/flag-metadata.json
 --- a/chrome/browser/flag-metadata.json
 +++ b/chrome/browser/flag-metadata.json
-@@ -3223,6 +3223,10 @@
+@@ -3256,6 +3256,10 @@
        "alexmos@google.com", "creis@google.com", "lbrady@google.com" ],
      "expiry_milestone": 170
    },

@@ -20,11 +20,11 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../renderer_host/render_frame_host_impl.cc   | 10 ++++++++
  content/public/android/BUILD.gn               |  2 --
  .../Disable-conversion-measurement-api.inc    |  1 +
- .../Disable-conversion-measurement-api.inc    |  2 ++
+ .../Disable-conversion-measurement-api.inc    |  1 +
  services/network/network_context.cc           | 24 ++++---------------
- .../platform/runtime_enabled_features.json5   | 12 +++++-----
+ .../platform/runtime_enabled_features.json5   |  6 ++---
  ui/events/android/motion_event_android.cc     |  8 +++++--
- 13 files changed, 34 insertions(+), 39 deletions(-)
+ 13 files changed, 30 insertions(+), 36 deletions(-)
  create mode 100644 cromite_flags/services/network/public/cpp/features_cc/Disable-conversion-measurement-api.inc
  create mode 100644 cromite_flags/third_party/blink/common/features_cc/Disable-conversion-measurement-api.inc
 
@@ -52,7 +52,7 @@ diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/Andro
      <uses-permission-sdk-23 android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
      <uses-permission-sdk-23 android:name="android.permission.BLUETOOTH_CONNECT"/>
      <!--
-@@ -1302,9 +1301,6 @@ by a child template that "extends" this file.
+@@ -1303,9 +1302,6 @@ by a child template that "extends" this file.
              android:name="com.google.android.gms.cast.framework.ReconnectionService"
              tools:node="remove" />
  
@@ -62,7 +62,7 @@ diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/Andro
          <!-- MlKitInitProvider runs MLKit initialization synchronously on the main
               thread during ContentProvider install, before Application.onCreate(),
               on every cold start regardless of whether an AICore-backed feature is
-@@ -1314,7 +1310,6 @@ by a child template that "extends" this file.
+@@ -1315,7 +1311,6 @@ by a child template that "extends" this file.
              android:name="com.google.mlkit.common.internal.MlKitInitProvider"
              tools:node="remove">
          </provider>
@@ -87,14 +87,14 @@ diff --git a/components/attribution_reporting/features.cc b/components/attributi
 +++ b/components/attribution_reporting/features.cc
 @@ -11,4 +11,5 @@ namespace attribution_reporting::features {
  // Controls whether the Conversion Measurement API infrastructure is enabled.
- BASE_FEATURE(kConversionMeasurement, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kConversionMeasurement, base::FEATURE_DISABLED_BY_DEFAULT);
  
 +SET_CROMITE_FEATURE_DISABLED(kConversionMeasurement);
  }  // namespace attribution_reporting::features
 diff --git a/components/content_settings/core/browser/content_settings_registry.cc b/components/content_settings/core/browser/content_settings_registry.cc
 --- a/components/content_settings/core/browser/content_settings_registry.cc
 +++ b/components/content_settings/core/browser/content_settings_registry.cc
-@@ -630,7 +630,7 @@ void ContentSettingsRegistry::Init() {
+@@ -619,7 +619,7 @@ void ContentSettingsRegistry::Init() {
             ContentSettingsInfo::INHERIT_IN_INCOGNITO,
             PermissionSettingsInfo::EXCEPTIONS_ON_SECURE_ORIGINS_ONLY);
  
@@ -115,7 +115,7 @@ diff --git a/components/embedder_support/origin_trials/features.cc b/components/
 diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -15498,6 +15498,16 @@ void RenderFrameHostImpl::BindTrustTokenQueryAnswerer(
+@@ -15794,6 +15794,16 @@ void RenderFrameHostImpl::BindTrustTokenQueryAnswerer(
      return;
    }
  
@@ -154,13 +154,12 @@ diff --git a/cromite_flags/third_party/blink/common/features_cc/Disable-conversi
 new file mode 100644
 --- /dev/null
 +++ b/cromite_flags/third_party/blink/common/features_cc/Disable-conversion-measurement-api.inc
-@@ -0,0 +1,2 @@
-+SET_CROMITE_FEATURE_DISABLED(kFledge);
+@@ -0,0 +1 @@
 +SET_CROMITE_FEATURE_DISABLED(kAllowURNsInIframes);
 diff --git a/services/network/network_context.cc b/services/network/network_context.cc
 --- a/services/network/network_context.cc
 +++ b/services/network/network_context.cc
-@@ -1438,6 +1438,10 @@ void NetworkContext::ClearTrustTokenData(mojom::ClearDataFilterPtr filter,
+@@ -1539,6 +1539,10 @@ void NetworkContext::ClearTrustTokenData(mojom::ClearDataFilterPtr filter,
  
  void NetworkContext::ClearTrustTokenSessionOnlyData(
      ClearTrustTokenSessionOnlyDataCallback callback) {
@@ -171,7 +170,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    // Only called when Private State Tokens is enabled, i.e.,
    // `trust_token_store_` is non-null.
    DCHECK(trust_token_store_);
-@@ -2999,26 +3003,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
+@@ -3416,26 +3420,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
      builder.set_network_quality_estimator(
          network_service_->network_quality_estimator());
    }
@@ -201,18 +200,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-@@ -773,8 +773,8 @@
-       status: "stable",
-     },
-     {
--      name: "AttributionReporting",
--      status: "stable",
-+      name: "AttributionReporting", // keep disabled
-+      status: "experimental",       // keep disabled
-       base_feature: "none",
-       public: true,
-     },
-@@ -5313,8 +5313,8 @@
+@@ -5373,8 +5373,8 @@
        base_feature: "none",
      },
      {
@@ -223,7 +211,7 @@ diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 
        base_feature: "none",
        public: true,
      },
-@@ -6942,10 +6942,10 @@
+@@ -7045,7 +7045,7 @@
        status: "experimental",
      },
      {
@@ -231,11 +219,7 @@ diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 
 +      name: "TopicsAPI",       // keep disabled
        base_feature: "none",
        public: true,
--      status: "stable",
-+      status: "experimental",  // keep disabled
      },
-     // This feature allows touch dragging and a context menu to occur
-     // simultaneously, with the assumption that the menu is non-modal.  Without
 diff --git a/ui/events/android/motion_event_android.cc b/ui/events/android/motion_event_android.cc
 --- a/ui/events/android/motion_event_android.cc
 +++ b/ui/events/android/motion_event_android.cc

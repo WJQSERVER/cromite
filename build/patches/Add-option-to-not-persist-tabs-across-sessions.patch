@@ -5,11 +5,11 @@ Subject: Add option to not persist tabs across sessions
 License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 ---
  .../android/java/res/xml/privacy_preferences.xml  |  5 +++++
- .../chrome/browser/ChromeTabbedActivity.java      |  5 ++++-
+ .../chrome/browser/ChromeTabbedActivity.java      |  8 ++++++--
  .../browser/privacy/settings/PrivacySettings.java | 15 ++++++++++++++-
  .../browser/tab_group_sync/StartupHelper.java     |  6 ++++++
  .../ui/android/strings/android_chrome_strings.grd |  6 ++++++
- 5 files changed, 35 insertions(+), 2 deletions(-)
+ 5 files changed, 37 insertions(+), 3 deletions(-)
 
 diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/android/java/res/xml/privacy_preferences.xml
 --- a/chrome/android/java/res/xml/privacy_preferences.xml
@@ -29,7 +29,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -56,6 +56,7 @@ import org.chromium.base.ApplicationStatus;
+@@ -59,6 +59,7 @@ import org.chromium.base.ApplicationStatus;
  import org.chromium.base.Callback;
  import org.chromium.base.CallbackController;
  import org.chromium.base.CallbackUtils;
@@ -37,7 +37,17 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  import org.chromium.base.CommandLine;
  import org.chromium.base.DeviceInfo;
  import org.chromium.base.IntentUtils;
-@@ -2599,8 +2600,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2489,7 +2490,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     }
+ 
+     private void setInitialOverviewState() {
+-        if (mFromResumption) {
++        // No tracker when tabs are not restored at startup: there is no home surface to show.
++        if (mFromResumption && mHomeSurfaceTracker != null) {
+             setInitialOverviewStateWithNtp();
+         }
+     }
+@@ -2624,8 +2626,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                          ActivityRestoreState.NUM_ENTRIES);
              }
  
@@ -128,7 +138,7 @@ diff --git a/chrome/browser/tab_group_sync/android/java/src/org/chromium/chrome/
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -2850,6 +2850,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -2884,6 +2884,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_ACCESSIBILITY_TAB_SWITCHER_TITLE" desc="Accessibility label of the current window when Grid Tab Switcher is shown.">
          All tabs
        </message>

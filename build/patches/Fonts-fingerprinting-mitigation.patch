@@ -87,7 +87,7 @@ diff --git a/skia/ext/skia_utils_win.h b/skia/ext/skia_utils_win.h
 diff --git a/third_party/blink/public/common/features.h b/third_party/blink/public/common/features.h
 --- a/third_party/blink/public/common/features.h
 +++ b/third_party/blink/public/common/features.h
-@@ -465,6 +465,9 @@ BASE_DECLARE_FEATURE_PARAM(bool, kDeferFadeOutScrollbarUntilMouseWheelEnded);
+@@ -469,6 +469,9 @@ BASE_DECLARE_FEATURE_PARAM(bool, kDeferFadeOutScrollbarUntilMouseWheelEnded);
  
  BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kFencedFrames);
  
@@ -444,7 +444,7 @@ diff --git a/third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc b
  #if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
    // TODO(fuchsia): Revisit this and other font code for Fuchsia.
  
-@@ -294,6 +317,16 @@ sk_sp<SkTypeface> FontCache::CreateTypeface(
+@@ -295,6 +318,16 @@ sk_sp<SkTypeface> FontCache::CreateTypeface(
    DCHECK_NE(family, font_family_names::kSystemUi);
    // convert the name to utf8
    name = family.Utf8();
@@ -461,7 +461,7 @@ diff --git a/third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc b
  
  #if BUILDFLAG(IS_ANDROID)
    // If this is a locale-specific family, try looking up locale-specific
-@@ -301,12 +334,12 @@ sk_sp<SkTypeface> FontCache::CreateTypeface(
+@@ -302,12 +335,12 @@ sk_sp<SkTypeface> FontCache::CreateTypeface(
    if (const char* locale_family = GetLocaleSpecificFamilyName(family)) {
      if (sk_sp<SkTypeface> typeface =
              CreateLocaleSpecificTypeface(font_description, locale_family))
@@ -476,7 +476,7 @@ diff --git a/third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc b
  }
  
  #if !BUILDFLAG(IS_WIN)
-@@ -316,6 +349,7 @@ const FontPlatformData* FontCache::CreateFontPlatformData(
+@@ -317,6 +350,7 @@ const FontPlatformData* FontCache::CreateFontPlatformData(
      float font_size,
      AlternateFontName alternate_name) {
    std::string name;

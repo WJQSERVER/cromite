@@ -63,7 +63,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -669,6 +669,7 @@ chrome_java_resources = [
+@@ -684,6 +684,7 @@ chrome_java_resources = [
    "java/res/xml/legal_information_preferences.xml",
    "java/res/xml/main_preferences.xml",
    "java/res/xml/on_startup_preferences.xml",
@@ -74,7 +74,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -962,6 +962,8 @@ chrome_java_sources = [
+@@ -949,6 +949,8 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/page_info/ChromePageInfoControllerDelegate.java",
    "java/src/org/chromium/chrome/browser/page_info/PageInfoAboutThisSiteController.java",
    "java/src/org/chromium/chrome/browser/page_info/PageInfoHistoryController.java",

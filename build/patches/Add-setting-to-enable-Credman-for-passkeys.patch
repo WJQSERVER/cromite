@@ -292,9 +292,9 @@ diff --git a/components/webauthn/android/webauthn_feature_map.cc b/components/we
 diff --git a/components/webauthn/features.cc b/components/webauthn/features.cc
 --- a/components/webauthn/features.cc
 +++ b/components/webauthn/features.cc
-@@ -25,6 +25,10 @@ BASE_FEATURE(kWebAuthnFilterSmartCardTransport,
- BASE_FEATURE(kWebAuthnAndroidDisallowIncognitoConditionalCreate,
-              base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -29,6 +29,10 @@ BASE_FEATURE(kWebAuthnAndroidDisallowIncognitoConditionalCreate,
+ BASE_FEATURE(kWebAuthnRegisterForCloudMessages,
+              base::FEATURE_DISABLED_BY_DEFAULT);
  
 +
 +CROMITE_FEATURE(kWebAuthnAndroidPasskey,
@@ -314,8 +314,8 @@ diff --git a/components/webauthn/features.h b/components/webauthn/features.h
 +BASE_DECLARE_FEATURE(kWebAuthnAndroidPasskey);
 +
  
- #endif  // BUILDFLAG(IS_ANDROID)
- 
+ // Deprecation killswitch for legacy caBLEv2 FCM registration and hardware
+ // checks.
 diff --git a/third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc b/third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc
 --- a/third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc
 +++ b/third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc

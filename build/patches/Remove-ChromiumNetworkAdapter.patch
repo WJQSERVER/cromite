@@ -8,13 +8,13 @@ without asking the native code
 License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  .../webview_shell/WebViewBrowserFragment.java | 57 ------------------
- .../browser/feedback/ConnectivityChecker.java | 36 +----------
- .../ConnectivityDetector.java                 | 60 -------------------
+ .../browser/feedback/ConnectivityChecker.java | 36 +-----------
+ .../ConnectivityDetector.java                 | 58 -------------------
  .../chrome/browser/omaha/OmahaBase.java       |  3 +-
  .../util/HttpURLConnectionFactoryImpl.java    |  7 +--
- .../firstrun/VariationsSeedFetcher.java       | 26 +-------
- .../chromium/net/ChromiumNetworkAdapter.java  | 13 ----
- 7 files changed, 4 insertions(+), 198 deletions(-)
+ .../firstrun/VariationsSeedFetcher.java       | 29 +---------
+ .../chromium/net/ChromiumNetworkAdapter.java  | 13 -----
+ 7 files changed, 4 insertions(+), 199 deletions(-)
 
 diff --git a/android_webview/tools/system_webview_shell/apk/src/org/chromium/webview_shell/WebViewBrowserFragment.java b/android_webview/tools/system_webview_shell/apk/src/org/chromium/webview_shell/WebViewBrowserFragment.java
 --- a/android_webview/tools/system_webview_shell/apk/src/org/chromium/webview_shell/WebViewBrowserFragment.java
@@ -132,13 +132,13 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/feedback/Connec
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java b/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/net/connectivitydetector/ConnectivityDetector.java
-@@ -385,66 +385,6 @@ public class ConnectivityDetector implements NetworkChangeNotifier.ConnectionTyp
+@@ -385,64 +385,6 @@ public class ConnectivityDetector implements NetworkChangeNotifier.ConnectionTyp
          new AsyncTask<Integer>() {
              @Override
              protected Integer doInBackground() {
 -                HttpURLConnection urlConnection = null;
 -                try {
--                    Log.i(TAG, "Sending HTTP Probe now to url:" + urlString);
+-                    Log.i(TAG, "Sending HTTP Probe now to url:%s", urlString);
 -                    URL url = new URL(urlString);
 -                    urlConnection =
 -                            (HttpURLConnection)
@@ -159,14 +159,11 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivit
 -
 -                    Log.i(
 -                            TAG,
--                            "Probe "
--                                    + urlString
--                                    + " time="
--                                    + (responseTimestamp - requestTimestamp)
--                                    + "ms ret="
--                                    + responseCode
--                                    + " headers="
--                                    + urlConnection.getHeaderFields());
+-                            "Probe %s time=%dms ret=%d headers=%s",
+-                            urlString,
+-                            responseTimestamp - requestTimestamp,
+-                            responseCode,
+-                            urlConnection.getHeaderFields());
 -
 -                    if (responseCode == HttpURLConnection.HTTP_NO_CONTENT) {
 -                        return ProbeResult.VALIDATED_WITH_NO_CONTENT;
@@ -187,7 +184,8 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/net/connectivit
 -                        }
 -                    }
 -                } catch (IOException e) {
--                    Log.i(TAG, "Probe " + urlString + " failed w/ exception " + e);
+-                    // Pass e.toString() rather than e to avoid logging a stack trace.
+-                    Log.i(TAG, "Probe %s failed w/ exception %s", urlString, e.toString());
 -                    // Most likely the exception is thrown due to host name not resolved or socket
 -                    // timeout.
 -                    return ProbeResult.NO_INTERNET;
@@ -231,7 +229,7 @@ diff --git a/components/minidump_uploader/android/java/src/org/chromium/componen
 diff --git a/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java b/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java
 --- a/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java
 +++ b/components/variations/android/java/src/org/chromium/components/variations/firstrun/VariationsSeedFetcher.java
-@@ -198,14 +198,6 @@ public class VariationsSeedFetcher {
+@@ -225,14 +225,6 @@ public class VariationsSeedFetcher {
          ResettersForTesting.register(() -> sInstance = oldValue);
      }
  
@@ -246,7 +244,7 @@ diff --git a/components/variations/android/java/src/org/chromium/components/vari
      @VisibleForTesting
      protected List<String> getAvailableInstanceManipulations() {
          List<String> compressions = new ArrayList<String>();
-@@ -594,24 +586,8 @@ public class VariationsSeedFetcher {
+@@ -642,28 +634,9 @@ public class VariationsSeedFetcher {
          HttpURLConnection connection = null;
          try {
              long startTimeMillis = SystemClock.elapsedRealtime();
@@ -265,6 +263,10 @@ diff --git a/components/variations/android/java/src/org/chromium/components/vari
 -            }
              List<String> requestedInstanceManipulations = getAvailableInstanceManipulations();
 -            connection.setRequestProperty("A-IM", String.join(",", requestedInstanceManipulations));
+             boolean usePqOnly = currInfo != null && isHybridSeedSignature(currInfo.signature);
+-            connection.setRequestProperty(
+-                    SEED_KEY_IDS_HEADER,
+-                    usePqOnly ? SEED_KEY_IDS_VALUE_WITHOUT_LEGACY : SEED_KEY_IDS_VALUE);
 -            connection.connect();
 -            int responseCode = connection.getResponseCode();
 -            fetchInfo.seedFetchResult = responseCode;

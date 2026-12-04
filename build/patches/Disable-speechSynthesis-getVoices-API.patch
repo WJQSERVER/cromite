@@ -30,7 +30,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer/chrome_content_renderer_client.cc
 --- a/chrome/renderer/chrome_content_renderer_client.cc
 +++ b/chrome/renderer/chrome_content_renderer_client.cc
-@@ -1500,7 +1500,7 @@ ChromeContentRendererClient::CreateWorkerContentSettingsClient(
+@@ -1521,7 +1521,7 @@ ChromeContentRendererClient::CreateWorkerContentSettingsClient(
  std::unique_ptr<media::SpeechRecognitionClient>
  ChromeContentRendererClient::CreateSpeechRecognitionClient(
      content::RenderFrame* render_frame) {
@@ -42,13 +42,13 @@ diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer
 diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc b/components/content_settings/renderer/content_settings_agent_impl.cc
 --- a/components/content_settings/renderer/content_settings_agent_impl.cc
 +++ b/components/content_settings/renderer/content_settings_agent_impl.cc
-@@ -526,6 +526,14 @@ void ContentSettingsAgentImpl::ClearBlockedContentSettings() {
-   cached_script_permissions_.clear();
+@@ -528,6 +528,14 @@ void ContentSettingsAgentImpl::ClearBlockedContentSettings() {
+   cached_storage_permissions_.clear();
  }
  
 +bool ContentSettingsAgentImpl::IsTimezoneChanged() {
 +  if (!content_setting_rules_)
-+    return false;
++    return uses_timezone_override_;  // the policy inherited at creation
 +  // CONTENT_SETTING_ALLOW = use system time
 +  return CONTENT_SETTING_ALLOW != GetContentSetting(
 +             ContentSettingsType::TIMEZONE_OVERRIDE, CONTENT_SETTING_ALLOW);
@@ -57,7 +57,7 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
  bool ContentSettingsAgentImpl::UpdateOverrides() {
    // Evaluate the content setting rules
    ContentSetting setting = CONTENT_SETTING_ALLOW;
-@@ -536,7 +544,6 @@ bool ContentSettingsAgentImpl::UpdateOverrides() {
+@@ -549,7 +557,6 @@ bool ContentSettingsAgentImpl::UpdateOverrides() {
    }
    return UpdateTimeZoneOverride(
        setting, content_setting_rules_->timezone_override_value);
@@ -68,7 +68,7 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
 diff --git a/components/content_settings/renderer/content_settings_agent_impl.h b/components/content_settings/renderer/content_settings_agent_impl.h
 --- a/components/content_settings/renderer/content_settings_agent_impl.h
 +++ b/components/content_settings/renderer/content_settings_agent_impl.h
-@@ -113,6 +113,8 @@ class ContentSettingsAgentImpl
+@@ -111,6 +111,8 @@ class ContentSettingsAgentImpl
    void SetRendererContentSettingRulesForTest(
        const RendererContentSettingRules& rules);
  
@@ -126,7 +126,7 @@ new file mode 100644
 diff --git a/third_party/blink/public/platform/web_content_settings_client.h b/third_party/blink/public/platform/web_content_settings_client.h
 --- a/third_party/blink/public/platform/web_content_settings_client.h
 +++ b/third_party/blink/public/platform/web_content_settings_client.h
-@@ -99,6 +99,8 @@ class WebContentSettingsClient {
+@@ -87,6 +87,8 @@ class WebContentSettingsClient {
    // frame.
    virtual bool ShouldAutoupgradeMixedContent() { return true; }
  

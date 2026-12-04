@@ -64,7 +64,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  chrome/browser/prefs/browser_prefs.cc         |   5 +
  chrome/browser/profiles/profile_selections.cc |  10 +
  chrome/browser/profiles/profile_selections.h  |   6 +
- .../signin/services/ProfileDataCache.java     |  88 ++-------
+ .../signin/services/ProfileDataCache.java     |  90 ++-------
  .../browser/ui/native_page/NativePage.java    |  25 ++-
  .../strings/android_chrome_strings.grd        |  28 +++
  chrome/browser/ui/messages/android/BUILD.gn   |   1 +
@@ -83,7 +83,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../add-an-always-incognito-mode.inc          |   3 +
  .../add-an-always-incognito-mode.inc          |   1 +
  .../webstore_private/webstore_private_api.cc  |  41 ++++-
- 58 files changed, 637 insertions(+), 135 deletions(-)
+ 58 files changed, 638 insertions(+), 136 deletions(-)
  create mode 100644 chrome/android/java/res/xml/incognito_preferences.xml
  create mode 100644 chrome/android/java/src/org/chromium/chrome/browser/AlwaysIncognitoLinkInterceptor.java
  create mode 100644 chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/IncognitoSettings.java
@@ -96,14 +96,14 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -657,6 +657,7 @@ chrome_java_resources = [
+@@ -672,6 +672,7 @@ chrome_java_resources = [
    "java/res/xml/main_preferences.xml",
    "java/res/xml/on_startup_preferences.xml",
    "java/res/xml/personalize_google_services_preferences.xml",
 +  "java/res/xml/incognito_preferences.xml",
    "java/res/xml/privacy_preferences.xml",
    "java/res/xml/search_widget_info.xml",
-   "java/res/xml/tab_position_preferences.xml",
+   "java/res/xml/settings_search_header_preference.xml",
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
@@ -115,7 +115,7 @@ diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java
    "java/src/com/google/android/apps/chrome/appwidget/bookmarks/BookmarkThumbnailWidgetProvider.java",
    "java/src/org/chromium/chrome/browser/ActivityTabProvider.java",
    "java/src/org/chromium/chrome/browser/ActivityUtils.java",
-@@ -1021,6 +1022,7 @@ chrome_java_sources = [
+@@ -1008,6 +1009,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/privacy/settings/PasswordEchoSettingHandlerFactory.java",
    "java/src/org/chromium/chrome/browser/privacy/settings/PrivacyPreferencesManagerImpl.java",
    "java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java",
@@ -237,7 +237,7 @@ new file mode 100644
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -88,6 +88,7 @@ import org.chromium.build.annotations.Nullable;
+@@ -91,6 +91,7 @@ import org.chromium.build.annotations.Nullable;
  import org.chromium.build.annotations.UsedByReflection;
  import org.chromium.cc.input.BrowserControlsState;
  import org.chromium.chrome.R;
@@ -245,7 +245,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  import org.chromium.chrome.browser.IntentHandler.ExternalAppId;
  import org.chromium.chrome.browser.IntentHandler.TabOpenType;
  import org.chromium.chrome.browser.accessibility.settings.CaretBrowsingDialog;
-@@ -1275,7 +1276,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -1303,7 +1304,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                  new HubProvider(
                          this,
                          getProfileProviderSupplier(),
@@ -254,7 +254,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
                          mBackPressManager,
                          getMenuOrKeyboardActionController(),
                          this::getSnackbarManager,
-@@ -3986,7 +3987,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -4020,7 +4021,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                          && persistentState != null
                          && persistentState.getBoolean(IS_INCOGNITO_SELECTED, false);
          boolean startIncognito =
@@ -267,7 +267,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -76,6 +76,7 @@ import org.chromium.build.annotations.NullMarked;
+@@ -78,6 +78,7 @@ import org.chromium.build.annotations.NullMarked;
  import org.chromium.build.annotations.Nullable;
  import org.chromium.build.annotations.RequiresNonNull;
  import org.chromium.chrome.R;
@@ -275,7 +275,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActiv
  import org.chromium.chrome.browser.ActivityTabProvider;
  import org.chromium.chrome.browser.ActivityUtils;
  import org.chromium.chrome.browser.lifetime.ApplicationLifetime;
-@@ -2599,6 +2600,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -2579,6 +2580,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
              throw new IllegalStateException(
                      "Attempting to access TabCreator before initialization");
          }
@@ -318,7 +318,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
  import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
  import org.chromium.chrome.browser.contextmenu.ChromeContextMenuItem.Item;
  import org.chromium.chrome.browser.contextmenu.ContextMenuCoordinator.ContextMenuItemType;
-@@ -546,6 +547,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -552,6 +553,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
          mCustomActionMap.clear();
          mShownGlicSources.clear();
  
@@ -327,7 +327,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextmenu/Chr
          List<ModelList> groupedItems = new ArrayList<>();
  
          if (mParams.isPage() && shouldShowEmptySpaceContextMenu()) {
-@@ -732,7 +735,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
+@@ -738,7 +741,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                  }
              }
              if (areMandatoryFlowsCompleted(getProfile())) {
@@ -389,7 +389,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
  import java.lang.annotation.Retention;
  import java.lang.annotation.RetentionPolicy;
  import java.util.ArrayList;
-@@ -1438,6 +1441,13 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
+@@ -1456,6 +1459,13 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
          return getInitialActivityWidth() > 0;
      }
  
@@ -403,7 +403,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
      @Override
      public boolean isPartialCustomTab() {
          return isPartialHeightCustomTab() || isPartialWidthCustomTab();
-@@ -2041,11 +2051,6 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
+@@ -2059,11 +2069,6 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
          return super.getFeatureIdForMetricsCollection();
      }
  
@@ -418,7 +418,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryContentManager.java b/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryContentManager.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryContentManager.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/history/HistoryContentManager.java
-@@ -426,6 +426,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver
+@@ -433,6 +433,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver
                          };
          mTabSupplier = tabSupplier;
  
@@ -458,7 +458,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/native_page/Nat
  import org.chromium.chrome.browser.app.ChromeActivity;
  import org.chromium.chrome.browser.app.download.home.DownloadPage;
  import org.chromium.chrome.browser.back_press.BackPressManager;
-@@ -520,7 +521,9 @@ public class NativePageFactory {
+@@ -521,7 +522,9 @@ public class NativePageFactory {
          NativePage page;
          boolean isPdf = pdfInfo != null;
          boolean preferReuse = isPdf && assumeNonNull(pdfInfo).preferReuse;
@@ -677,7 +677,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/recent_tabs/Rec
          mActiveTab = tab;
          mShowHistoryManager = showHistoryManager;
          mForeignSessionHelper = new ForeignSessionHelper(profile);
-@@ -285,6 +296,22 @@ public class RecentTabsManager
+@@ -284,6 +295,22 @@ public class RecentTabsManager
       */
      public void openRecentlyClosedTab(RecentlyClosedTab tab, int windowDisposition) {
          if (mIsDestroyed) return;
@@ -732,7 +732,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
  import org.chromium.chrome.browser.ActivityTabProvider;
  import org.chromium.chrome.browser.app.appmenu.AppMenuItemUtils;
  import org.chromium.chrome.browser.app.appmenu.AppMenuPropertiesDelegateImpl;
-@@ -363,7 +364,8 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -364,7 +365,8 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
          boolean isIncognitoForced = IncognitoUtils.isIncognitoModeForced(profile);
          boolean separateIncognitoWindow = IncognitoUtils.shouldOpenIncognitoAsWindow();
          boolean isIncognito = isIncognitoShowing();
@@ -742,7 +742,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
              modelList.add(buildNewTabItem(isIncognitoForced));
          }
  
-@@ -605,7 +607,8 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -606,7 +608,8 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
          boolean isIncognitoForced = IncognitoUtils.isIncognitoModeForced(profile);
          boolean separateIncognitoWindow = IncognitoUtils.shouldOpenIncognitoAsWindow();
          boolean isIncognito = isIncognitoShowing();
@@ -755,7 +755,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java
-@@ -598,8 +598,6 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
+@@ -633,8 +633,6 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
              boolean forceNewTab,
              Intent intent) {
          if (mTabModel == null) return null;
@@ -775,7 +775,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabMod
  import org.chromium.chrome.browser.flags.ActivityType;
  import org.chromium.chrome.browser.flags.ChromeFeatureList;
  import org.chromium.chrome.browser.flags.CustomTabProfileType;
-@@ -143,6 +144,8 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
+@@ -148,6 +149,8 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
          ProfileProvider profileProvider = mProfileProviderSupplier.get();
          assert profileProvider != null;
  
@@ -881,7 +881,7 @@ diff --git a/chrome/browser/android/historical_tab_saver.cc b/chrome/browser/and
 diff --git a/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc b/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc
 --- a/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc
 +++ b/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc
-@@ -526,6 +526,15 @@ AiModeButtonService* ChromeAutocompleteProviderClient::GetAiModeButtonService()
+@@ -518,6 +518,15 @@ AiModeButtonService* ChromeAutocompleteProviderClient::GetAiModeButtonService()
    return AiModeButtonServiceFactory::GetForProfile(profile_);
  }
  
@@ -900,7 +900,7 @@ diff --git a/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc 
 diff --git a/chrome/browser/autocomplete/chrome_autocomplete_provider_client.h b/chrome/browser/autocomplete/chrome_autocomplete_provider_client.h
 --- a/chrome/browser/autocomplete/chrome_autocomplete_provider_client.h
 +++ b/chrome/browser/autocomplete/chrome_autocomplete_provider_client.h
-@@ -114,6 +114,7 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
+@@ -112,6 +112,7 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
  
    bool IsOffTheRecord() const override;
    bool IsPrimaryOTRProfileWithRegularParent() const override;
@@ -1016,7 +1016,7 @@ diff --git a/chrome/browser/hub/android/java/src/org/chromium/chrome/browser/hub
 diff --git a/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubCoordinator.java b/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubCoordinator.java
 --- a/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubCoordinator.java
 +++ b/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubCoordinator.java
-@@ -109,7 +109,8 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
+@@ -115,7 +115,8 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
              HubColorMixer hubColorMixer,
              SettableNullableObservableSupplier<ColorBlendProgress> swipeAnimationProgressSupplier,
              NonNullObservableSupplier<Boolean> xrSpaceModeObservableSupplier,
@@ -1026,7 +1026,7 @@ diff --git a/chrome/browser/hub/internal/android/java/src/org/chromium/chrome/br
          mSwipeAnimationProgressSupplier = swipeAnimationProgressSupplier;
          Context context = containerView.getContext();
          mBackPressStateChangeCallback = (ignored) -> updateHandleBackPressSupplier();
-@@ -186,7 +187,7 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
+@@ -196,7 +197,7 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
                          paneManager.getFocusedPaneSupplier(),
                          hubColorMixer,
                          /* defaultPaneId= */ defaultPaneId,
@@ -1185,7 +1185,7 @@ diff --git a/chrome/browser/offline_pages/recent_tab_helper.h b/chrome/browser/o
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -2298,6 +2298,11 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+@@ -2360,6 +2360,11 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
    usage_stats::UsageStatsBridge::RegisterProfilePrefs(registry);
    variations::VariationsService::RegisterProfilePrefs(registry);
    webapps::InstallPromptPrefs::RegisterProfilePrefs(registry);
@@ -1250,7 +1250,7 @@ diff --git a/chrome/browser/profiles/profile_selections.h b/chrome/browser/profi
 diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/ProfileDataCache.java b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/ProfileDataCache.java
 --- a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/ProfileDataCache.java
 +++ b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/ProfileDataCache.java
-@@ -85,7 +85,6 @@ public class ProfileDataCache
+@@ -90,7 +90,6 @@ public class ProfileDataCache
      private final AccountManagerFacade mAccountManagerFacade;
      private final @Nullable AccountManagerAccountsChangeObserver
              mAccountManagerAccountsChangeObserver;
@@ -1258,25 +1258,31 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
      private final @Nullable IdentityManagerAccountsChangeObserver
              mIdentityManagerAccountsChangeObserver;
      private final int mImageSize;
-@@ -106,16 +105,14 @@ public class ProfileDataCache
+@@ -114,14 +113,13 @@ public class ProfileDataCache
      ProfileDataCache(
              Context context,
              AccountManagerFacade accountManagerFacade,
 -            IdentityManager identityManager,
 +            IdentityManager identityManagerNotUsed,
              @Nullable SubscriptionEligibilityService subscriptionEligibilityService,
+             @Nullable SyncService syncService,
              @Px int imageSize,
              @Px int ringThicknessPx,
              boolean aiTierRingEnabled,
              @Nullable SubscriptionTierBrandingDelegate brandingDelegate) {
 -        assert identityManager != null;
+         // TODO(crbug.com/578866423): Remove once the NTP gets its identity error from the cache.
+         assert syncService == null || aiTierRingEnabled
+                 : "Only caches with the AI tier ring track identity errors";
+@@ -129,7 +127,6 @@ public class ProfileDataCache
+                 : "Only caches with the AI tier ring know the AI subscription tier";
          mContext = context;
          mAccountManagerFacade = accountManagerFacade;
 -        mIdentityManager = identityManager;
          if (SigninFeatureMap.isEnabled(SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)) {
              mAccountManagerAccountsChangeObserver = null;
              mIdentityManagerAccountsChangeObserver = new IdentityManagerAccountsChangeObserver();
-@@ -319,11 +316,9 @@ public class ProfileDataCache
+@@ -394,11 +391,9 @@ public class ProfileDataCache
          }
  
          if (SigninFeatureMap.isEnabled(SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)) {
@@ -1288,13 +1294,15 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
          if (mAiTierRingEnabled && mSubscriptionEligibilityService != null) {
              mSubscriptionEligibilityService.addObserver(this);
          }
-@@ -341,14 +336,11 @@ public class ProfileDataCache
+@@ -422,7 +417,6 @@ public class ProfileDataCache
          ThreadUtils.assertOnUiThread();
          mObservers.removeObserver(observer);
          if (mObservers.isEmpty()) {
 -            mIdentityManager.removeObserver(this);
              if (mAiTierRingEnabled && mSubscriptionEligibilityService != null) {
                  mSubscriptionEligibilityService.removeObserver(this);
+             }
+@@ -431,8 +425,6 @@ public class ProfileDataCache
              }
              if (SigninFeatureMap.isEnabled(
                      SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)) {
@@ -1303,7 +1311,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
              } else {
                  mAccountManagerFacade.removeObserver(
                          assumeNonNull(mAccountManagerAccountsChangeObserver));
-@@ -386,11 +378,6 @@ public class ProfileDataCache
+@@ -470,11 +462,6 @@ public class ProfileDataCache
      /** Implements {@link IdentityManager.Observer}. */
      @Override
      public void onExtendedAccountInfoUpdated(AccountInfo accountInfo) {
@@ -1315,7 +1323,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
          if (SigninFeatureMap.isEnabled(SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)) {
              // Only known accounts are updated here. New accounts are added by
              // onRefreshTokenUpdatedForAccount() once they have a refresh token, as observers rely
-@@ -407,7 +394,7 @@ public class ProfileDataCache
+@@ -497,7 +484,7 @@ public class ProfileDataCache
  
      private void updateCache() {
          final @Nullable List<AccountInfo> coreAccounts = getCoreAccountsIfLoaded();
@@ -1324,7 +1332,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
  
          // If the full account list is not loaded yet, cache the primary account (if present)
          // for getById() lookups, but do not fulfill the getAccounts() Promise.
-@@ -470,18 +457,14 @@ public class ProfileDataCache
+@@ -560,18 +547,14 @@ public class ProfileDataCache
      }
  
      private void updateCache(List<AccountInfo> accounts) {
@@ -1349,16 +1357,25 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
          }
          mAccountsCache.clear();
          mAccountsCache.putAll(displayableAccounts);
-@@ -555,7 +538,7 @@ public class ProfileDataCache
+@@ -649,7 +632,7 @@ public class ProfileDataCache
+     }
  
-     private boolean isEligibleForAiTierRing(AccountInfo accountInfo) {
-         if (!mAiTierRingEnabled || mSubscriptionEligibilityService == null) return false;
+     private boolean isPrimaryAccount(AccountInfo accountInfo) {
 -        AccountInfo primaryAccount = mIdentityManager.getPrimaryAccountInfo();
 +        AccountInfo primaryAccount = getPrimaryAccountInfo();
-         boolean isPrimary =
-                 primaryAccount != null && primaryAccount.getId().equals(accountInfo.getId());
-         return isPrimary && mSubscriptionEligibilityService.getAiSubscriptionTier() > 0;
-@@ -580,42 +563,15 @@ public class ProfileDataCache
+         return primaryAccount != null && primaryAccount.getId().equals(accountInfo.getId());
+     }
+ 
+@@ -684,7 +667,7 @@ public class ProfileDataCache
+         mHasIdentityError = hasIdentityError;
+ 
+         // Profile data that isn't cached yet uses the new value once it's built.
+-        AccountInfo primaryAccount = mIdentityManager.getPrimaryAccountInfo();
++        AccountInfo primaryAccount = getPrimaryAccountInfo();
+         if (primaryAccount == null || !mAccountsCache.containsKey(primaryAccount.getId())) return;
+         var accountInfo = findAccountInfo(primaryAccount.getId());
+         if (accountInfo != null) updateCache(accountInfo);
+@@ -709,42 +692,15 @@ public class ProfileDataCache
      }
  
      private @Nullable AccountInfo findAccountInfo(CoreAccountId accountId) {
@@ -1406,7 +1423,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
      }
  
      // TODO(crbug.com/40944114): Consider using UiUtils.drawIconWithBadge instead.
-@@ -726,7 +682,6 @@ public class ProfileDataCache
+@@ -855,7 +811,6 @@ public class ProfileDataCache
          public void onRefreshTokensLoaded(@RefreshTokensLoadingState int state) {
              assert SigninFeatureMap.isEnabled(
                      SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS);
@@ -1414,7 +1431,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
          }
  
          /**
-@@ -738,17 +693,6 @@ public class ProfileDataCache
+@@ -867,17 +822,6 @@ public class ProfileDataCache
          public void onRefreshTokenUpdatedForAccount(CoreAccountInfo coreAccountInfo) {
              assert SigninFeatureMap.isEnabled(
                      SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS);
@@ -1432,7 +1449,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
          }
  
          /**
-@@ -760,10 +704,6 @@ public class ProfileDataCache
+@@ -889,10 +833,6 @@ public class ProfileDataCache
          public void onRefreshTokenRemovedForAccount(CoreAccountId accountId) {
              assert SigninFeatureMap.isEnabled(
                      SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS);
@@ -1446,7 +1463,7 @@ diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome
 diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java b/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java
 --- a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java
 +++ b/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java
-@@ -22,6 +22,8 @@ import org.chromium.url.GURL;
+@@ -23,6 +23,8 @@ import org.chromium.url.Origin;
  import java.lang.annotation.Retention;
  import java.lang.annotation.RetentionPolicy;
  
@@ -1455,7 +1472,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
  /** An interface for pages that will be using Android views instead of html/rendered Web content. */
  @NullMarked
  public interface NativePage {
-@@ -240,7 +242,13 @@ public interface NativePage {
+@@ -256,7 +258,13 @@ public interface NativePage {
       */
      static boolean isNativePageUrl(GURL url, boolean isIncognito, boolean hasPdfDownload) {
          return url != null
@@ -1470,7 +1487,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
                          != NativePageType.NONE;
      }
  
-@@ -251,7 +259,7 @@ public interface NativePage {
+@@ -267,7 +275,7 @@ public interface NativePage {
       *     not have chrome or chrome-native scheme.
       */
      static boolean isChromePageUrl(GURL url, boolean isIncognito) {
@@ -1479,7 +1496,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
      }
  
      /**
-@@ -267,7 +275,8 @@ public interface NativePage {
+@@ -283,7 +291,8 @@ public interface NativePage {
              @Nullable NativePage candidatePage,
              boolean isIncognito,
              boolean preferReuse,
@@ -1489,7 +1506,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
          // A frozen page has no view, so it must never be reused. See crbug.com/568278676.
          if (candidatePage != null && candidatePage.isFrozen()) {
              candidatePage = null;
-@@ -286,7 +295,7 @@ public interface NativePage {
+@@ -302,7 +311,7 @@ public interface NativePage {
              // created after the pdf document is re-downloaded in other parts of the code.
              return NativePageType.NONE;
          } else {
@@ -1498,7 +1515,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
          }
      }
  
-@@ -298,7 +307,10 @@ public interface NativePage {
+@@ -314,7 +323,10 @@ public interface NativePage {
       *     which do not have chrome or chrome-native scheme.
       */
      private static @NativePageType int chromePageType(
@@ -1510,7 +1527,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
          if (!UrlUtilities.isChromeScheme(url)) {
              return NativePageType.NONE;
          }
-@@ -320,7 +332,8 @@ public interface NativePage {
+@@ -336,7 +348,8 @@ public interface NativePage {
                  return NativePageType.NONE;
              }
              return NativePageType.HISTORY;
@@ -1523,7 +1540,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -7403,6 +7403,34 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -7528,6 +7528,34 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_QUICK_DELETE_DIALOG_COOKIES_CACHE_AND_OTHER_SITE_DATA_TEXT" desc="Text indicating that browsing data like cookies, cache, and other site data would be deleted.">
          Cookies, cache, and other site data
        </message>
@@ -1605,7 +1622,7 @@ new file mode 100644
 diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -3045,6 +3045,11 @@ inline constexpr char kOutOfProcessSystemDnsResolutionEnabled[] =
+@@ -2933,6 +2933,11 @@ inline constexpr char kOutOfProcessSystemDnsResolutionEnabled[] =
      "net.out_of_process_system_dns_resolution_enabled";
  #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
  
@@ -1620,7 +1637,7 @@ diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
 diff --git a/components/content_settings/core/browser/content_settings_pref_provider.cc b/components/content_settings/core/browser/content_settings_pref_provider.cc
 --- a/components/content_settings/core/browser/content_settings_pref_provider.cc
 +++ b/components/content_settings/core/browser/content_settings_pref_provider.cc
-@@ -142,10 +142,12 @@ void PrefProvider::RegisterProfilePrefs(
+@@ -147,10 +147,12 @@ void PrefProvider::RegisterProfilePrefs(
  
  PrefProvider::PrefProvider(PrefService* prefs,
                             bool off_the_record,
@@ -1633,7 +1650,7 @@ diff --git a/components/content_settings/core/browser/content_settings_pref_prov
        store_last_modified_(store_last_modified),
        clock_(base::DefaultClock::GetInstance()) {
    TRACE_EVENT_BEGIN("startup", "PrefProvider::PrefProvider");
-@@ -168,10 +170,12 @@ PrefProvider::PrefProvider(PrefService* prefs,
+@@ -173,10 +175,12 @@ PrefProvider::PrefProvider(PrefService* prefs,
    WebsiteSettingsRegistry* website_settings =
        WebsiteSettingsRegistry::GetInstance();
    for (const WebsiteSettingsInfo* info : *website_settings) {
@@ -1669,7 +1686,7 @@ diff --git a/components/content_settings/core/browser/content_settings_pref_prov
 diff --git a/components/content_settings/core/browser/host_content_settings_map.cc b/components/content_settings/core/browser/host_content_settings_map.cc
 --- a/components/content_settings/core/browser/host_content_settings_map.cc
 +++ b/components/content_settings/core/browser/host_content_settings_map.cc
-@@ -284,6 +284,7 @@ struct ContentSettingEntry {
+@@ -278,6 +278,7 @@ struct ContentSettingEntry {
  
  HostContentSettingsMap::HostContentSettingsMap(PrefService* prefs,
                                                 bool is_off_the_record,
@@ -1677,7 +1694,7 @@ diff --git a/components/content_settings/core/browser/host_content_settings_map.
                                                 bool store_last_modified,
                                                 bool restore_session,
                                                 bool should_record_metrics)
-@@ -293,6 +294,7 @@ HostContentSettingsMap::HostContentSettingsMap(PrefService* prefs,
+@@ -287,6 +288,7 @@ HostContentSettingsMap::HostContentSettingsMap(PrefService* prefs,
  #endif
        prefs_(prefs),
        is_off_the_record_(is_off_the_record),
@@ -1685,7 +1702,7 @@ diff --git a/components/content_settings/core/browser/host_content_settings_map.
        store_last_modified_(store_last_modified),
        allow_invalid_secondary_pattern_for_testing_(false),
        clock_(base::DefaultClock::GetInstance()) {
-@@ -306,7 +308,7 @@ HostContentSettingsMap::HostContentSettingsMap(PrefService* prefs,
+@@ -300,7 +302,7 @@ HostContentSettingsMap::HostContentSettingsMap(PrefService* prefs,
    policy_provider->AddObserver(this);
  
    auto pref_provider_ptr = std::make_unique<content_settings::PrefProvider>(
@@ -1717,7 +1734,7 @@ diff --git a/components/content_settings/core/browser/host_content_settings_map.
 diff --git a/components/omnibox/browser/autocomplete_provider_client.cc b/components/omnibox/browser/autocomplete_provider_client.cc
 --- a/components/omnibox/browser/autocomplete_provider_client.cc
 +++ b/components/omnibox/browser/autocomplete_provider_client.cc
-@@ -103,6 +103,10 @@ AutocompleteProviderClient::GetWeakPtr() {
+@@ -99,6 +99,10 @@ AutocompleteProviderClient::GetWeakPtr() {
    return nullptr;
  }
  
@@ -1731,7 +1748,7 @@ diff --git a/components/omnibox/browser/autocomplete_provider_client.cc b/compon
 diff --git a/components/omnibox/browser/autocomplete_provider_client.h b/components/omnibox/browser/autocomplete_provider_client.h
 --- a/components/omnibox/browser/autocomplete_provider_client.h
 +++ b/components/omnibox/browser/autocomplete_provider_client.h
-@@ -170,6 +170,7 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
+@@ -164,6 +164,7 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
    virtual bool IsPrimaryOTRProfileWithRegularParent() const = 0;
    virtual bool IsIncognitoProfile() const = 0;
    virtual bool IsGuestSession() const = 0;

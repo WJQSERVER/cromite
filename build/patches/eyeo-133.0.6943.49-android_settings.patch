@@ -237,7 +237,7 @@ Pre-requisites: eyeo Browser Ad filtering Solution: Base Module and Android API 
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
-@@ -270,6 +270,9 @@ if (_is_default_toolchain) {
+@@ -246,6 +246,9 @@ if (_is_default_toolchain) {
        ]
      }
  
@@ -247,7 +247,7 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
      if (enable_extensions_core) {
        deps += [ "//chrome/browser/ui/android/extensions:java_resources" ]
      }
-@@ -884,6 +887,10 @@ if (_is_default_toolchain) {
+@@ -863,6 +866,10 @@ if (_is_default_toolchain) {
        "//chrome/browser/password_entry_edit:public_java",
      ]
  

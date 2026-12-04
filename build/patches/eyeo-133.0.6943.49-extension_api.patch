@@ -33,7 +33,7 @@ Pre-requisites: eyeo Browser Ad filtering Solution: Base Module
 diff --git a/chrome/browser/extensions/BUILD.gn b/chrome/browser/extensions/BUILD.gn
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
-@@ -653,6 +653,16 @@ source_set("extensions") {
+@@ -655,6 +655,16 @@ source_set("extensions") {
      "//ui/native_window_tracker",
      "//ui/shell_dialogs",
    ]
@@ -63,7 +63,7 @@ diff --git a/chrome/browser/extensions/api/BUILD.gn b/chrome/browser/extensions/
  
  import("//chrome/common/extensions/api/api_sources.gni")
  import("//chrome/common/features.gni")
-@@ -202,6 +205,7 @@ function_registration("api_registration") {
+@@ -195,6 +198,7 @@ function_registration("api_registration") {
      # include generated headers from these targets.
      # TODO(brettw) this should be made unnecessary if possible.
      "//chrome/common/extensions/api",
@@ -1148,7 +1148,7 @@ diff --git a/chrome/browser/extensions/api/api_browser_context_keyed_service_fac
  
  #include "build/build_config.h"
  #include "chrome/browser/extensions/api/bookmarks/bookmarks_api.h"
-@@ -34,10 +38,12 @@
+@@ -35,10 +39,12 @@
  #if BUILDFLAG(ENABLE_EXTENSIONS)
  #include "build/chromeos_buildflags.h"
  #include "chrome/browser/extensions/api/activity_log_private/activity_log_private_api.h"
@@ -1158,10 +1158,10 @@ diff --git a/chrome/browser/extensions/api/api_browser_context_keyed_service_fac
  #include "chrome/browser/extensions/api/braille_display_private/braille_display_private_api.h"
  #include "chrome/browser/extensions/api/enterprise_reporting_private/enterprise_reporting_private_event_router.h"
 +#include "chrome/browser/extensions/api/eyeo_filtering_private/eyeo_filtering_private_api.h"
- #include "chrome/browser/extensions/api/image_writer_private/operation_manager.h"
  #include "chrome/browser/extensions/api/language_settings_private/language_settings_private_delegate_factory.h"
  #include "chrome/browser/extensions/api/networking_private/networking_private_ui_delegate_factory_impl.h"
-@@ -109,6 +115,8 @@ void EnsureApiBrowserContextKeyedServiceFactoriesBuilt() {
+ #include "chrome/browser/extensions/api/passwords_private/passwords_private_delegate_factory.h"
+@@ -110,6 +116,8 @@ void EnsureApiBrowserContextKeyedServiceFactoriesBuilt() {
  
  #if BUILDFLAG(ENABLE_EXTENSIONS)
    extensions::ActivityLogAPI::GetFactoryInstance();
@@ -2405,7 +2405,7 @@ diff --git a/chrome/common/extensions/api/_api_features.json b/chrome/common/ext
  
  // This features file defines extension APIs implemented under src/chrome.
  // See chrome/common/extensions/api/_features.md to understand this file, as
-@@ -70,6 +74,16 @@
+@@ -73,6 +77,16 @@
      "dependencies": ["permission:glicPrivate"],
      "feature_flag": "ApiGlicPrivate"
    },
@@ -2422,7 +2422,7 @@ diff --git a/chrome/common/extensions/api/_api_features.json b/chrome/common/ext
    "glicPrivate.invoke": {
      "dependencies": ["permission:glicPrivate.invoke"]
    },
-@@ -517,6 +531,14 @@
+@@ -516,6 +530,14 @@
      "channel": "stable",
      "contexts": []
    },
@@ -2677,7 +2677,7 @@ diff --git a/chrome/common/extensions/api/api_sources.gni b/chrome/common/extens
  
  import("//chrome/common/features.gni")
  import("//components/guest_view/buildflags/buildflags.gni")
-@@ -41,6 +44,8 @@ schema_sources_ = [
+@@ -42,6 +45,8 @@ schema_sources_ = [
    "tab_groups.json",
    "tabs.json",
    "web_navigation.json",

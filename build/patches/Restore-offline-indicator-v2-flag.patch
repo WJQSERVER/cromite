@@ -92,7 +92,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/offlinepages/in
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-@@ -2033,7 +2033,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -2140,7 +2140,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
      private void initStatusIndicatorCoordinator(LayoutManagerImpl layoutManager) {
          // TODO(crbug.com/40112282): Disable on tablets for now as we need to do one or two extra
          // things for tablets.
@@ -102,7 +102,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
              return;
          }
  
-@@ -2076,6 +2077,11 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -2183,6 +2184,11 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                      hubManager.setStatusIndicatorHeight(mStatusIndicatorHeight);
                  });
  
@@ -117,7 +117,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -477,6 +477,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -480,6 +480,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &kNtpAuroraV2,
      &kNtpMvcRefactor,
      &kNtpVision,
@@ -128,7 +128,7 @@ diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browse
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -714,6 +714,7 @@ public abstract class ChromeFeatureList {
+@@ -764,6 +764,7 @@ public abstract class ChromeFeatureList {
      public static final String NTP_CUSTOMIZE_WEBUI_ANDROID = "NtpCustomizeWebUiAndroid";
      public static final String NTP_MVC_REFACTOR = "NtpMvcRefactor";
      public static final String NTP_VISION = "NtpVision";

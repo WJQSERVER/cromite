@@ -70,7 +70,7 @@ diff --git a/android_webview/java/src/org/chromium/android_webview/selection/Sam
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeActionModeHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeActionModeHandler.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeActionModeHandler.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeActionModeHandler.java
-@@ -181,11 +181,7 @@ public class ChromeActionModeHandler {
+@@ -180,11 +180,7 @@ public class ChromeActionModeHandler {
              int allowedActionModes =
                      ActionModeCallbackHelper.MENU_ITEM_PROCESS_TEXT
                              | ActionModeCallbackHelper.MENU_ITEM_SHARE;
@@ -86,7 +86,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeActionMod
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -1014,8 +1014,21 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -1027,8 +1027,21 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                  @TabLaunchType int type,
                                  @TabCreationState int creationState,
                                  boolean markedForSelection) {
@@ -212,7 +212,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/selection/TextS
                              .setIsEnabled(isCopyLinkEnabled)
                              .build();
  
-@@ -295,12 +295,12 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
+@@ -298,12 +298,12 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
          // the primary assist slot ("assist", shown first) or the secondary assist section
          // ("secondary", shown after Web Search) instead.
          if (GlicContextMenuUtils.ASK_GEMINI_POSITION_ASSIST.equals(position)) {
@@ -231,7 +231,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/selection/TextS
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabContextMenuItemDelegate.java
-@@ -477,8 +477,13 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
+@@ -471,8 +471,13 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
          LoadUrlParams loadUrlParams = new LoadUrlParams(url.getSpec());
          loadUrlParams.setReferrer(referrer);
          loadUrlParams.setAdditionalNavigationParams(additionalNavigationParams);
@@ -320,7 +320,7 @@ diff --git a/components/android_autofill/browser/java/src/org/chromium/component
 diff --git a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 --- a/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
 +++ b/components/browser_ui/accessibility/android/java/res/xml/accessibility_preferences.xml
-@@ -78,4 +78,29 @@ found in the LICENSE file.
+@@ -79,4 +79,29 @@ found in the LICENSE file.
          android:summary="@string/disable_pull_to_refresh_summary"
          app:featureName="disable-pull-to-refresh-effect"
          app:needRestart="true" />
@@ -465,7 +465,7 @@ diff --git a/content/public/android/java/src/org/chromium/content/browser/select
 diff --git a/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java b/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java
 --- a/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java
 +++ b/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java
-@@ -892,7 +892,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
+@@ -898,7 +898,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
          if (hasOrder(item)) {
              return item.model.get(ListMenuItemProperties.ORDER);
          }
@@ -474,7 +474,7 @@ diff --git a/content/public/android/java/src/org/chromium/content/browser/select
      }
  
      // HideablePopup implementation
-@@ -1279,7 +1279,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
+@@ -1360,7 +1360,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
  
      private boolean handleAssistMenuItemClick(int order) {
          // Primary assist action is always the first action in the list so offset by 1.

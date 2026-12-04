@@ -14,7 +14,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/ui/views/widget/widget.h b/ui/views/widget/widget.h
 --- a/ui/views/widget/widget.h
 +++ b/ui/views/widget/widget.h
-@@ -1563,6 +1563,19 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
+@@ -1557,6 +1557,19 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
    // initialized.
    void SaveWindowPlacementIfNeeded();
  
@@ -34,7 +34,7 @@ diff --git a/ui/views/widget/widget.h b/ui/views/widget/widget.h
   protected:
    // Creates the RootView to be used within this Widget. Subclasses may override
    // to create custom RootViews that do specialized event processing.
-@@ -1605,13 +1618,6 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
+@@ -1599,13 +1612,6 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
    void set_widget_closed() { widget_closed_ = true; }
  
   private:
@@ -46,9 +46,9 @@ diff --git a/ui/views/widget/widget.h b/ui/views/widget/widget.h
 -  };
 -
    class PaintAsActiveLockImpl;
+   class ParentThemeObserver;
    class ScopedCallStackLock;
- 
-@@ -1623,11 +1629,6 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
+@@ -1617,11 +1623,6 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
    friend class ui_devtools::BubbleLocking;
    friend void DisableActivationChangeHandlingForTests();
  

@@ -66,7 +66,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
-@@ -337,6 +337,7 @@ if (_is_default_toolchain) {
+@@ -313,6 +313,7 @@ if (_is_default_toolchain) {
        "//chrome/android/features/tab_ui/public:ui_java_resources",
        "//chrome/android/modules/stack_unwinder/provider:java",
        "//chrome/android/webapk/libs/client:client_java",
@@ -77,15 +77,15 @@ diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -415,6 +415,7 @@ chrome_java_resources = [
-   "java/res/layout/account_chooser_dialog_item.xml",
+@@ -429,6 +429,7 @@ chrome_java_resources = [
    "java/res/layout/account_chooser_dialog_title.xml",
    "java/res/layout/account_management_account_row.xml",
+   "java/res/layout/account_management_account_row_with_ai_tier_ring.xml",
 +  "java/res/layout/adblock_editor.xml",
    "java/res/layout/auto_pip_permission_dialog.xml",
    "java/res/layout/auto_sign_in_first_run_dialog.xml",
    "java/res/layout/autofill_ai_loading_dialog.xml",
-@@ -645,6 +646,7 @@ chrome_java_resources = [
+@@ -660,6 +661,7 @@ chrome_java_resources = [
    "java/res/xml/account_management_preferences.xml",
    "java/res/xml/ad_services_config.xml",
    "java/res/xml/appearance_preferences.xml",
@@ -96,7 +96,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -1014,6 +1014,8 @@ chrome_java_sources = [
+@@ -1001,6 +1001,8 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/permissions/PermissionBlockedDialog.java",
    "java/src/org/chromium/chrome/browser/permissions/PermissionUpdateRequester.java",
    "java/src/org/chromium/chrome/browser/photo_picker/DecoderServiceImpl.java",
@@ -467,9 +467,9 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -17984,6 +17984,16 @@ Please help our engineers fix this problem. Tell us what happened right before y
-       Never show this again.
-     </message>
+@@ -16456,6 +16456,16 @@ Please help our engineers fix this problem. Tell us what happened right before y
+ 
+     <!-- Font Access chooser -->
  
 +    <!-- Ad Blocking preferences -->
 +    <if expr="is_android">
@@ -487,7 +487,7 @@ diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources
 diff --git a/chrome/browser/after_startup_task_utils.cc b/chrome/browser/after_startup_task_utils.cc
 --- a/chrome/browser/after_startup_task_utils.cc
 +++ b/chrome/browser/after_startup_task_utils.cc
-@@ -38,6 +38,9 @@
+@@ -41,6 +41,9 @@
  #include "chrome/browser/ui/ash/login/login_display_host.h"
  #endif
  
@@ -497,7 +497,7 @@ diff --git a/chrome/browser/after_startup_task_utils.cc b/chrome/browser/after_s
  using content::BrowserThread;
  
  namespace {
-@@ -143,6 +146,8 @@ void SetBrowserStartupIsComplete(StartupIsCompleteReason reason) {
+@@ -146,6 +149,8 @@ void SetBrowserStartupIsComplete(StartupIsCompleteReason reason) {
    }
    GetAfterStartupTasks().clear();
    GetAfterStartupTasks().shrink_to_fit();
@@ -520,7 +520,7 @@ diff --git a/chrome/browser/browser_process.h b/chrome/browser/browser_process.h
  namespace gcm {
  class GCMDriver;
  }
-@@ -297,6 +301,7 @@ class BrowserProcess {
+@@ -299,6 +303,7 @@ class BrowserProcess {
  #endif  // !BUILDFLAG(IS_CHROMEOS)
  
    virtual component_updater::ComponentUpdateService* component_updater() = 0;
@@ -531,16 +531,16 @@ diff --git a/chrome/browser/browser_process.h b/chrome/browser/browser_process.h
 diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -189,6 +189,8 @@
+@@ -193,6 +193,8 @@
  #include "ui/message_center/message_center.h"
  #endif
  
 +#include "components/component_updater/adblock_updater_service.h"
 +
  #if BUILDFLAG(IS_ANDROID)
- #include "chrome/browser/accessibility/accessibility_prefs/android/accessibility_prefs_controller.h"
  #include "chrome/browser/flags/android/chrome_feature_list.h"
-@@ -1529,6 +1531,34 @@ BrowserProcessImpl::component_updater() {
+ #include "chrome/browser/ssl/chrome_security_state_client.h"
+@@ -1530,6 +1532,34 @@ BrowserProcessImpl::component_updater() {
    return component_updater_.get();
  }
  
@@ -578,7 +578,7 @@ diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_pro
 diff --git a/chrome/browser/browser_process_impl.h b/chrome/browser/browser_process_impl.h
 --- a/chrome/browser/browser_process_impl.h
 +++ b/chrome/browser/browser_process_impl.h
-@@ -224,6 +224,7 @@ class BrowserProcessImpl : public BrowserProcess,
+@@ -228,6 +228,7 @@ class BrowserProcessImpl : public BrowserProcess,
    activity_reporter::ActivityReporter* activity_reporter() override;
  #endif  // !BUILDFLAG(IS_CHROMEOS)
    component_updater::ComponentUpdateService* component_updater() override;
@@ -586,7 +586,7 @@ diff --git a/chrome/browser/browser_process_impl.h b/chrome/browser/browser_proc
  #if BUILDFLAG(IS_CHROMEOS)
    MediaFileSystemRegistry* media_file_system_registry() override;
  #endif
-@@ -458,6 +459,7 @@ class BrowserProcessImpl : public BrowserProcess,
+@@ -469,6 +470,7 @@ class BrowserProcessImpl : public BrowserProcess,
    // to concerns over integrity of data shared between profiles,
    // but some users of component updater only install per-user.
    std::unique_ptr<component_updater::ComponentUpdateService> component_updater_;
@@ -597,7 +597,7 @@ diff --git a/chrome/browser/browser_process_impl.h b/chrome/browser/browser_proc
 diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
 --- a/chrome/browser/chrome_browser_main.cc
 +++ b/chrome/browser/chrome_browser_main.cc
-@@ -501,6 +501,9 @@ StartupProfileInfo CreateInitialProfile(
+@@ -513,6 +513,9 @@ StartupProfileInfo CreateInitialProfile(
    // missing code in the above test.
    CHECK(profile_info.profile) << "Cannot get default profile.";
  
@@ -710,7 +710,7 @@ new file mode 100755
 diff --git a/chrome/browser/net/system_network_context_manager.cc b/chrome/browser/net/system_network_context_manager.cc
 --- a/chrome/browser/net/system_network_context_manager.cc
 +++ b/chrome/browser/net/system_network_context_manager.cc
-@@ -735,6 +735,10 @@ void SystemNetworkContextManager::RegisterPrefs(PrefRegistrySimple* registry) {
+@@ -740,6 +740,10 @@ void SystemNetworkContextManager::RegisterPrefs(PrefRegistrySimple* registry) {
    DefaultDnsOverHttpsConfigSource::RegisterPrefs(registry);
    NetworkProcessLaunchWatcher::RegisterPrefs(registry);
  
@@ -748,7 +748,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -2221,6 +2221,11 @@ static_assert(std::string_view(kAudioCaptureAllowed) ==
+@@ -2097,6 +2097,11 @@ static_assert(std::string_view(kAudioCaptureAllowed) ==
  inline constexpr char kAudioCaptureAllowedUrls[] =
      "hardware.audio_capture_allowed_urls";
  

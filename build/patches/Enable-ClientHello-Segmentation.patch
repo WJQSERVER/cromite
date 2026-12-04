@@ -62,7 +62,7 @@ new file mode 100644
 diff --git a/net/http/http_proxy_connect_job.cc b/net/http/http_proxy_connect_job.cc
 --- a/net/http/http_proxy_connect_job.cc
 +++ b/net/http/http_proxy_connect_job.cc
-@@ -891,7 +891,7 @@ void HttpProxyConnectJob::ChangePriorityInternal(RequestPriority priority) {
+@@ -892,7 +892,7 @@ void HttpProxyConnectJob::ChangePriorityInternal(RequestPriority priority) {
    }
  }
  
@@ -71,7 +71,7 @@ diff --git a/net/http/http_proxy_connect_job.cc b/net/http/http_proxy_connect_jo
    // Only record latency for connections to the first proxy in a chain.
    if (next_state_ == STATE_TRANSPORT_CONNECT_COMPLETE &&
        params_->proxy_chain_index() == 0) {
-@@ -900,6 +900,7 @@ void HttpProxyConnectJob::OnTimedOutInternal() {
+@@ -901,6 +901,7 @@ void HttpProxyConnectJob::OnTimedOutInternal() {
                         HttpConnectResult::kTimedOut,
                         base::TimeTicks::Now() - connect_start_time_);
    }
@@ -94,7 +94,7 @@ diff --git a/net/http/http_proxy_connect_job.h b/net/http/http_proxy_connect_job
 diff --git a/net/socket/connect_job.cc b/net/socket/connect_job.cc
 --- a/net/socket/connect_job.cc
 +++ b/net/socket/connect_job.cc
-@@ -234,16 +234,19 @@ void ConnectJob::StopTimerAndLogConnectCompletion(int net_error) {
+@@ -237,16 +237,19 @@ void ConnectJob::StopTimerAndLogConnectCompletion(int net_error) {
  }
  
  void ConnectJob::OnTimeout() {
@@ -132,7 +132,7 @@ diff --git a/net/socket/connect_job.h b/net/socket/connect_job.h
 diff --git a/net/socket/ssl_client_socket.h b/net/socket/ssl_client_socket.h
 --- a/net/socket/ssl_client_socket.h
 +++ b/net/socket/ssl_client_socket.h
-@@ -111,6 +111,8 @@ class NET_EXPORT SSLClientSocket : public SSLSocket {
+@@ -66,6 +66,8 @@ class NET_EXPORT SSLClientSocket : public SSLSocket {
    // advertised in DNS.
    virtual std::vector<std::vector<uint8_t>> GetServerTrustAnchorIDs() = 0;
  
@@ -263,7 +263,7 @@ diff --git a/net/socket/ssl_connect_job.cc b/net/socket/ssl_connect_job.cc
    if (disable_legacy_crypto_with_fallback_ &&
        (result == ERR_CONNECTION_CLOSED || result == ERR_CONNECTION_RESET ||
         result == ERR_SSL_PROTOCOL_ERROR ||
-@@ -554,6 +568,16 @@ SSLConnectJob::State SSLConnectJob::GetInitialState(
+@@ -552,6 +566,16 @@ SSLConnectJob::State SSLConnectJob::GetInitialState(
    NOTREACHED();
  }
  

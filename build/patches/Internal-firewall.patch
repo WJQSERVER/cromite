@@ -11,7 +11,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  chrome/browser/BUILD.gn                       |   1 +
  chrome/browser/about_flags.cc                 |   1 +
- .../download/android/download_controller.cc   |  31 +-
+ .../download/android/download_controller.cc   |  34 +-
  .../downloads/offline_page_download_bridge.cc |  32 +-
  .../content/internal/context_menu_download.cc |  32 +-
  .../internal/common/download_job_factory.cc   |   1 +
@@ -41,7 +41,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../loader/fetch/url_loader/url_loader.cc     |   4 +-
  .../scripts/auditor/auditor.py                |   1 +
  .../scripts/auditor/util.py                   |   1 +
- 32 files changed, 1654 insertions(+), 21 deletions(-)
+ 32 files changed, 1655 insertions(+), 23 deletions(-)
  create mode 100644 cromite_flags/chrome/browser/about_flags_cc/Internal-firewall.inc
  create mode 100644 services/firewall/public/BUILD.gn
  create mode 100644 services/firewall/public/firewall_features.cc
@@ -60,7 +60,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -3337,6 +3337,7 @@ source_set("browser") {
+@@ -3336,6 +3336,7 @@ source_set("browser") {
        "//components/storage_monitor",
        "//components/ui_metrics",
        "//components/unexportable_keys",
@@ -71,7 +71,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -256,6 +256,7 @@
+@@ -259,6 +259,7 @@
  #include "sandbox/policy/features.h"
  #include "sandbox/policy/switches.h"
  #include "services/device/public/cpp/device_features.h"
@@ -82,7 +82,7 @@ diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/browser/download/android/download_controller.cc
 --- a/chrome/browser/download/android/download_controller.cc
 +++ b/chrome/browser/download/android/download_controller.cc
-@@ -212,6 +212,35 @@ ui::WindowAndroid* GetCurrentWindow() {
+@@ -226,6 +226,35 @@ ui::WindowAndroid* GetCurrentWindow() {
    return nullptr;
  }
  
@@ -118,7 +118,7 @@ diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/bro
  }  // namespace
  
  // static
-@@ -255,7 +284,7 @@ static void JNI_DownloadController_DownloadUrl(
+@@ -272,7 +301,7 @@ static void JNI_DownloadController_DownloadUrl(
      std::unique_ptr<download::DownloadUrlParameters> dl_params =
          content::DownloadRequestUtils::CreateDownloadForWebContentsMainFrame(
              web_contents, GURL(url),
@@ -127,6 +127,16 @@ diff --git a/chrome/browser/download/android/download_controller.cc b/chrome/bro
      dl_params->set_content_initiated(false);
      dl_params->set_download_source(download::DownloadSource::TOOLBAR_MENU);
      download_manager->DownloadUrl(std::move(dl_params));
+@@ -302,8 +331,7 @@ static void JNI_DownloadController_DownloadLocalFile(
+ 
+   std::unique_ptr<download::DownloadUrlParameters> dl_params =
+       content::DownloadRequestUtils::CreateDownloadForWebContentsMainFrame(
+-          web_contents, gurl,
+-          TRAFFIC_ANNOTATION_WITHOUT_PROTO("Download via toolbar menu"));
++          web_contents, gurl, traffic_annotation);
+   // The local file/URI was chosen by the browser, not by the frame's document,
+   // and `CreateDownloadForWebContentsMainFrame` is only used to associate the
+   // DownloadItem with `web_contents` (via `DownloadItemUtils::GetWebContents`).
 diff --git a/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc b/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc
 --- a/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc
 +++ b/chrome/browser/offline_pages/android/downloads/offline_page_download_bridge.cc
@@ -300,7 +310,7 @@ new file mode 100644
 diff --git a/net/BUILD.gn b/net/BUILD.gn
 --- a/net/BUILD.gn
 +++ b/net/BUILD.gn
-@@ -1275,6 +1275,7 @@ component("net") {
+@@ -1279,6 +1279,7 @@ component("net") {
      "//components/unexportable_keys",
      "//components/network_session_configurator/common",
      "//net/http:transport_security_state_generated_files",
@@ -325,7 +335,7 @@ diff --git a/net/traffic_annotation/network_traffic_annotation.h b/net/traffic_a
 diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_request_http_job.cc
 --- a/net/url_request/url_request_http_job.cc
 +++ b/net/url_request/url_request_http_job.cc
-@@ -415,6 +415,9 @@ URLRequestHttpJob::URLRequestHttpJob(
+@@ -426,6 +426,9 @@ URLRequestHttpJob::URLRequestHttpJob(
      : URLRequestJob(request),
        http_user_agent_settings_(http_user_agent_settings) {
    ResetTimer();
@@ -335,7 +345,7 @@ diff --git a/net/url_request/url_request_http_job.cc b/net/url_request/url_reque
  }
  
  URLRequestHttpJob::~URLRequestHttpJob() {
-@@ -674,6 +677,18 @@ void URLRequestHttpJob::MaybeStartTransactionInternal(int result) {
+@@ -685,6 +688,18 @@ void URLRequestHttpJob::MaybeStartTransactionInternal(int result) {
  void URLRequestHttpJob::StartTransactionInternal() {
    DCHECK(!override_response_headers_);
  
@@ -365,7 +375,7 @@ diff --git a/net/url_request/url_request_http_job.h b/net/url_request/url_reques
  
  #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
  #include "net/device_bound_sessions/session_service.h"
-@@ -96,6 +97,8 @@ class NET_EXPORT_PRIVATE URLRequestHttpJob : public URLRequestJob {
+@@ -82,6 +83,8 @@ class NET_EXPORT_PRIVATE URLRequestHttpJob : public URLRequestJob {
  
    RequestPriority priority() const { return priority_; }
  
@@ -1668,15 +1678,15 @@ new file mode 100644
 diff --git a/services/network/network_context.cc b/services/network/network_context.cc
 --- a/services/network/network_context.cc
 +++ b/services/network/network_context.cc
-@@ -118,6 +118,7 @@
- #include "net/url_request/url_request.h"
+@@ -127,6 +127,7 @@
  #include "net/url_request/url_request_context.h"
  #include "net/url_request/url_request_context_builder.h"
+ #include "net/url_request/url_request_http_transaction_factory_override.h"
 +#include "services/firewall/public/firewall_service.h"
  #include "services/network/brokered_client_socket_factory.h"
  #include "services/network/connection_change_observer.h"
  #include "services/network/cookie_manager.h"
-@@ -2067,6 +2068,9 @@ void NetworkContext::OnNewSCTAuditingReportSent() {
+@@ -2461,6 +2462,9 @@ void NetworkContext::OnNewSCTAuditingReportSent() {
  void NetworkContext::CreateUDPSocket(
      mojo::PendingReceiver<mojom::UDPSocket> receiver,
      mojo::PendingRemote<mojom::UDPSocketListener> listener) {
@@ -1686,7 +1696,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateUDPSocket(std::move(receiver), std::move(listener));
  }
  
-@@ -2081,6 +2085,17 @@ void NetworkContext::CreateRestrictedUDPSocket(
+@@ -2475,6 +2479,17 @@ void NetworkContext::CreateRestrictedUDPSocket(
      bool allow_source_specific_multicast,
      CreateRestrictedUDPSocketCallback callback) {
    // SimpleHostResolver is transitively owned by |this|.
@@ -1704,7 +1714,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateRestrictedUDPSocket(
        addr, mode, traffic_annotation, std::move(params), std::move(receiver),
        std::move(listener), SimpleHostResolver::Create(this), allow_multicast,
-@@ -2093,6 +2108,17 @@ void NetworkContext::CreateTCPServerSocket(
+@@ -2487,6 +2502,17 @@ void NetworkContext::CreateTCPServerSocket(
      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
      mojo::PendingReceiver<mojom::TCPServerSocket> receiver,
      CreateTCPServerSocketCallback callback) {
@@ -1722,7 +1732,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateTCPServerSocket(
        local_addr, std::move(options),
        static_cast<net::NetworkTrafficAnnotationTag>(traffic_annotation),
-@@ -2107,6 +2133,21 @@ void NetworkContext::CreateTCPConnectedSocket(
+@@ -2501,6 +2527,21 @@ void NetworkContext::CreateTCPConnectedSocket(
      mojo::PendingReceiver<mojom::TCPConnectedSocket> receiver,
      mojo::PendingRemote<mojom::SocketObserver> observer,
      CreateTCPConnectedSocketCallback callback) {
@@ -1744,7 +1754,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateTCPConnectedSocket(
        local_addr, remote_addr_list, std::move(tcp_connected_socket_options),
        traffic_annotation, std::move(receiver), std::move(observer),
-@@ -2118,6 +2159,20 @@ void NetworkContext::CreateTCPBoundSocket(
+@@ -2512,6 +2553,20 @@ void NetworkContext::CreateTCPBoundSocket(
      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
      mojo::PendingReceiver<mojom::TCPBoundSocket> receiver,
      CreateTCPBoundSocketCallback callback) {
@@ -1765,7 +1775,7 @@ diff --git a/services/network/network_context.cc b/services/network/network_cont
    socket_factory_->CreateTCPBoundSocket(
        local_addr,
        static_cast<net::NetworkTrafficAnnotationTag>(traffic_annotation),
-@@ -2209,6 +2264,24 @@ void NetworkContext::CreateWebSocket(
+@@ -2603,6 +2658,24 @@ void NetworkContext::CreateWebSocket(
      const base::UnguessableToken& network_restrictions_id,
      mojom::IPAddressSpace target_address_space,
      std::optional<int64_t> target_network) {

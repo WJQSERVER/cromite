@@ -14,7 +14,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../ui/AdaptiveToolbarUiCoordinator.java      | 50 -------------------
  .../chrome/browser/ui/RootUiCoordinator.java  | 23 ---------
  chrome/browser/ui/android/omnibox/BUILD.gn    |  1 -
- .../chrome/browser/omnibox/LocationBar.java   |  7 ---
+ .../chrome/browser/omnibox/LocationBar.java   |  6 ---
  .../omnibox/LocationBarCoordinator.java       | 11 ----
  .../browser/omnibox/LocationBarLayout.java    |  7 +--
  .../browser/omnibox/LocationBarMediator.java  | 45 +----------------
@@ -25,12 +25,12 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../omnibox/voice/VoiceRecognitionUtil.java   |  1 +
  chrome/browser/ui/android/toolbar/BUILD.gn    |  1 -
  .../toolbar/VoiceToolbarButtonController.java |  1 +
- 21 files changed, 12 insertions(+), 237 deletions(-)
+ 21 files changed, 12 insertions(+), 236 deletions(-)
 
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java b/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java
-@@ -69,7 +69,6 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBa
+@@ -70,7 +70,6 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBa
  import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo;
  import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
  import org.chromium.chrome.browser.omnibox.OmniboxStub;
@@ -38,7 +38,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
  import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler;
  import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
  import org.chromium.chrome.browser.profiles.Profile;
-@@ -136,7 +135,6 @@ public class NewTabPage
+@@ -139,7 +138,6 @@ public class NewTabPage
                  TemplateUrlServiceObserver,
                  BrowserControlsStateProvider.Observer,
                  FeedSurfaceDelegate,
@@ -46,7 +46,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
                  SnackbarManageable {
      private static final String TAG = "NewTabPage";
  
-@@ -174,7 +172,6 @@ public class NewTabPage
+@@ -177,7 +175,6 @@ public class NewTabPage
      protected boolean mIsDefaultSearchEngineGoogle;
  
      protected @Nullable OmniboxStub mOmniboxStub;
@@ -54,7 +54,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
  
      // The timestamp at which the constructor was called.
      protected final long mConstructedTimeNs;
-@@ -277,8 +274,7 @@ public class NewTabPage
+@@ -283,8 +280,7 @@ public class NewTabPage
  
          @Override
          public boolean isVoiceSearchEnabled() {
@@ -64,7 +64,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
          }
  
          @Override
-@@ -290,15 +286,7 @@ public class NewTabPage
+@@ -296,15 +292,7 @@ public class NewTabPage
              if (mIsDestroyed) return;
              FeedReliabilityLogger feedReliabilityLogger =
                      mFeedSurfaceProvider.getReliabilityLogger();
@@ -81,7 +81,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
                  if (feedReliabilityLogger != null) {
                      feedReliabilityLogger.onOmniboxFocused();
                  }
-@@ -1032,12 +1020,6 @@ public class NewTabPage
+@@ -1062,12 +1050,6 @@ public class NewTabPage
                  mOmniboxStub.addUrlFocusChangeListener(feedReliabilityLogger);
              }
          }
@@ -94,7 +94,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
      }
  
      /**
-@@ -1056,11 +1038,6 @@ public class NewTabPage
+@@ -1086,11 +1068,6 @@ public class NewTabPage
          }
      }
  
@@ -106,7 +106,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
      @Override
      public SnackbarManager getSnackbarManager() {
          return mNewTabPageManager.getSnackbarManager();
-@@ -1144,9 +1121,6 @@ public class NewTabPage
+@@ -1174,9 +1151,6 @@ public class NewTabPage
              mOmniboxStub.removeUrlFocusChangeListener(feedReliabilityLogger);
          }
          mFeedSurfaceProvider.destroy();
@@ -114,8 +114,8 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
 -            mVoiceRecognitionHandler.removeObserver(this);
 -        }
  
-         if (mTopInsetChangeObserver != null) {
-             mTopInsetProvider.removeObserver(mTopInsetChangeObserver);
+         if (mEdgeToEdgeControllerCallback != null) {
+             mEdgeToEdgeControllerSupplier.removeObserver(mEdgeToEdgeControllerCallback);
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/search/SearchBoxMediator.java b/chrome/android/java/src/org/chromium/chrome/browser/ntp/search/SearchBoxMediator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ntp/search/SearchBoxMediator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ntp/search/SearchBoxMediator.java
@@ -196,7 +196,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/searchwidget/Se
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
-@@ -1546,7 +1546,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+@@ -1582,7 +1582,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                  mTabBookmarkerSupplier,
                  mBookmarkModelSupplier,
                  mActivityTabProvider,
@@ -216,7 +216,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/Toolbar
  import org.chromium.chrome.browser.page_info.ChromePageInfo;
  import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
  import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-@@ -3891,10 +3890,6 @@ public class ToolbarManager
+@@ -3889,10 +3888,6 @@ public class ToolbarManager
          return mOmniboxStubSupplier;
      }
  
@@ -230,8 +230,8 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/Toolbar
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/AdaptiveToolbarUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/ui/AdaptiveToolbarUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ui/AdaptiveToolbarUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ui/AdaptiveToolbarUiCoordinator.java
-@@ -33,8 +33,6 @@ import org.chromium.chrome.browser.dom_distiller.ReaderModeIphController;
- import org.chromium.chrome.browser.dom_distiller.ReaderModeToolbarButtonController;
+@@ -31,8 +31,6 @@ import org.chromium.chrome.browser.commerce.coupons.DiscountsBottomSheetContentC
+ import org.chromium.chrome.browser.commerce.coupons.DiscountsButtonController;
  import org.chromium.chrome.browser.identity_disc.IdentityDiscController;
  import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 -import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
@@ -318,7 +318,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/AdaptiveTool
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordinator.java
-@@ -137,7 +137,6 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
+@@ -135,7 +135,6 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
  import org.chromium.chrome.browser.ntp_customization.edge_to_edge.TopInsetCoordinator;
  import org.chromium.chrome.browser.omnibox.OmniboxChipManager;
  import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
@@ -344,7 +344,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordi
              mToolbarManager.destroy();
              mToolbarManager = null;
          }
-@@ -2305,28 +2300,10 @@ public class RootUiCoordinator
+@@ -2312,28 +2307,10 @@ public class RootUiCoordinator
                  mToolbarManager.getToolbar().disableMenuButton();
              }
  
@@ -376,10 +376,10 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ui/RootUiCoordi
 diff --git a/chrome/browser/ui/android/omnibox/BUILD.gn b/chrome/browser/ui/android/omnibox/BUILD.gn
 --- a/chrome/browser/ui/android/omnibox/BUILD.gn
 +++ b/chrome/browser/ui/android/omnibox/BUILD.gn
-@@ -222,7 +222,6 @@ android_library("java") {
-     "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/TailSuggestionView.java",
+@@ -226,7 +226,6 @@ android_library("java") {
      "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/TailSuggestionViewBinder.java",
      "java/src/org/chromium/chrome/browser/omnibox/suggestions/tail/TailSuggestionViewProperties.java",
+     "java/src/org/chromium/chrome/browser/omnibox/voice/VoicePlateIntegration.java",
 -    "java/src/org/chromium/chrome/browser/omnibox/voice/VoiceRecognitionHandler.java",
      "java/src/org/chromium/chrome/browser/omnibox/voice/VoiceRecognitionIntentHandler.java",
    ]
@@ -387,15 +387,15 @@ diff --git a/chrome/browser/ui/android/omnibox/BUILD.gn b/chrome/browser/ui/andr
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBar.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBar.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBar.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBar.java
-@@ -12,7 +12,6 @@ import org.chromium.build.annotations.Nullable;
- import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
+@@ -11,7 +11,6 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
  import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdownScrollListener;
  import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsVisualState;
 -import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
  import org.chromium.chrome.browser.tab.Tab;
  
  /** Container that holds the {@link UrlBar} and SSL state related with the current {@link Tab}. */
-@@ -51,16 +50,10 @@ public interface LocationBar {
+@@ -50,11 +49,6 @@ public interface LocationBar {
      /** Returns {@link ViewGroup} that this container holds. */
      View getContainerView();
  
@@ -404,18 +404,13 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 -        return null;
 -    }
 -
-     /** Returns the {@link OmniboxResourceProvider} associated with this LocationBar. */
-     default @Nullable OmniboxResourceProvider getResourceProvider() {
-         return null;
-     }
--
      /**
       * Returns a (@link OmniboxStub}.
       *
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarCoordinator.java
-@@ -71,7 +71,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdow
+@@ -72,7 +72,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdow
  import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsVisualState;
  import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
  import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
@@ -423,7 +418,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
  import org.chromium.chrome.browser.share.ShareDelegate;
-@@ -759,11 +758,6 @@ public class LocationBarCoordinator
+@@ -764,11 +763,6 @@ public class LocationBarCoordinator
          return mLocationBarLayout;
      }
  
@@ -434,8 +429,8 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 -    }
  
      @Override
-     public OmniboxResourceProvider getResourceProvider() {
-@@ -1529,11 +1523,6 @@ public class LocationBarCoordinator
+     public @Nullable OmniboxStub getOmniboxStub() {
+@@ -1527,11 +1521,6 @@ public class LocationBarCoordinator
                  : null;
      }
  
@@ -454,7 +449,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.omnibox.status.StatusView;
  import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
  import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
--import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler;
+-import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler.VoiceInteractionSource;
 +
  import org.chromium.chrome.browser.util.BrowserUiUtils;
  import org.chromium.components.browser_ui.widget.CompositeTouchDelegate;
@@ -465,7 +460,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  
 -    /** Returns the source of Voice Recognition interactions. */
 -    public int getVoiceRecognitionSource() {
--        return VoiceRecognitionIntentHandler.VoiceInteractionSource.OMNIBOX;
+-        return VoiceInteractionSource.OMNIBOX;
 -    }
 -
      /** Returns the entrypoint used to launch Lens. */
@@ -474,7 +469,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarMediator.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarMediator.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarMediator.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/LocationBarMediator.java
-@@ -96,7 +96,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsContain
+@@ -97,7 +97,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsContain
  import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdownScrollListener;
  import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.TraversalMode;
  import org.chromium.chrome.browser.omnibox.suggestions.SiteSearchActivationSource;
@@ -482,7 +477,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.preferences.Pref;
  import org.chromium.chrome.browser.preferences.PrefServiceUtil;
  import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
-@@ -162,7 +161,6 @@ import java.util.function.Supplier;
+@@ -163,7 +162,6 @@ import java.util.function.Supplier;
  public class LocationBarMediator
          implements Observer,
                  OmniboxStub,
@@ -490,7 +485,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
                  UrlBarDelegate,
                  OnKeyListener,
                  FuseboxAttachmentChangeListener,
-@@ -297,7 +295,6 @@ public class LocationBarMediator
+@@ -298,7 +296,6 @@ public class LocationBarMediator
      private @Nullable View mDropdown;
      private boolean mIsReparenting;
      private boolean mDeferredFocusCurrentTab;
@@ -498,7 +493,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      private StatusCoordinator mStatusCoordinator;
      private @Nullable AutocompleteCoordinator mAutocompleteCoordinator;
      private @Nullable OmniboxPrerender mOmniboxPrerender;
-@@ -539,18 +536,6 @@ public class LocationBarMediator
+@@ -537,18 +534,6 @@ public class LocationBarMediator
          mUrlTextWrappingSupplier = urlCoordinator.getUrlTextWrappingSupplier();
          mUrlTextWrappingSupplier.addSyncObserverAndCallIfNonNull(mTextWrappingObserver);
  
@@ -517,7 +512,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
          mAutocompleteCoordinator.addOmniboxSuggestionsDropdownScrollListener(this);
          SelectableView autocompleteSelectableView =
                  new SelectableView() {
-@@ -694,9 +679,6 @@ public class LocationBarMediator
+@@ -691,9 +676,6 @@ public class LocationBarMediator
          mAutocompleteCoordinator.removeOmniboxSuggestionsDropdownScrollListener(this);
          mAutocompleteCoordinator = null;
          mUrlCoordinator = null;
@@ -527,7 +522,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
          mLocationBarDataProvider.removeObserver(this);
          mWindowHasFocusSupplier.removeObserver(mOnWindowFocusChanged);
          mUrlFocusChangeListeners.clear();
-@@ -1333,9 +1315,6 @@ public class LocationBarMediator
+@@ -1329,9 +1311,6 @@ public class LocationBarMediator
          // TalkBack to be picked up by voice search.
          mUrlCoordinator.setKeyboardVisibility(false);
  
@@ -537,7 +532,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      }
  
      /** package */
-@@ -2589,10 +2568,7 @@ public class LocationBarMediator
+@@ -2585,10 +2564,7 @@ public class LocationBarMediator
              return false;
          }
  
@@ -549,7 +544,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
              return false;
          }
          boolean isAimRequest =
-@@ -2612,6 +2588,7 @@ public class LocationBarMediator
+@@ -2608,6 +2584,7 @@ public class LocationBarMediator
  
      @VisibleForTesting
      boolean shouldShowLensButton() {
@@ -557,7 +552,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
          if (mCurrentInput != null && !mCurrentInput.isConventionalRequestType()) return false;
  
          if (isUrlBarFocusedWithUserInput()) return false;
-@@ -3347,11 +3324,6 @@ public class LocationBarMediator
+@@ -3349,11 +3326,6 @@ public class LocationBarMediator
          input.getPreviewMatchUrlSupplier().removeObserver(mPreviewMatchUrlObserver);
      }
  
@@ -569,7 +564,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      @Override
      public void addUrlFocusChangeListener(UrlFocusChangeListener listener) {
          mUrlFocusChangeListeners.addObserver(listener);
-@@ -3403,11 +3375,6 @@ public class LocationBarMediator
+@@ -3405,11 +3377,6 @@ public class LocationBarMediator
          mAutocompleteCoordinator.loadUrlFromVoice(query);
      }
  
@@ -581,7 +576,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      boolean isUrlBarFocusedWithoutAnimation() {
          return mUrlFocusedWithoutAnimations;
      }
-@@ -3940,14 +3907,6 @@ public class LocationBarMediator
+@@ -3938,14 +3905,6 @@ public class LocationBarMediator
          mCurrentInput.setUserText("");
      }
  
@@ -632,7 +627,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
-@@ -374,25 +373,6 @@ public class AutocompleteController {
+@@ -373,25 +372,6 @@ public class AutocompleteController {
                          mNativeController, bridge == null ? null : bridge.getNativeInstance());
      }
  
@@ -658,7 +653,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
      /**
       * Updates searchbox stats parameters on the selected match that we will navigate to and returns
       * the updated URL.
-@@ -533,11 +513,6 @@ public class AutocompleteController {
+@@ -532,11 +512,6 @@ public class AutocompleteController {
                  @Nullable JniPtr<NativeComposeboxQueryControllerBridge>
                          composeboxQueryControllerBridge);
  
@@ -681,8 +676,8 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.chrome.browser.share.ShareDelegate;
  import org.chromium.chrome.browser.tab.Tab;
-@@ -447,13 +446,6 @@ public class AutocompleteCoordinator implements OmniboxSuggestionsVisualState {
-         mViewProvider.inflate();
+@@ -469,13 +468,6 @@ public class AutocompleteCoordinator implements OmniboxSuggestionsVisualState {
+         }
      }
  
 -    /**
@@ -698,7 +693,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/suggestions/AutocompleteMediator.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/suggestions/AutocompleteMediator.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/suggestions/AutocompleteMediator.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/suggestions/AutocompleteMediator.java
-@@ -60,7 +60,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonPropertie
+@@ -62,7 +62,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonPropertie
  import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
  import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionFactory;
  import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
@@ -706,7 +701,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
  import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
-@@ -718,14 +717,6 @@ class AutocompleteMediator
+@@ -734,14 +733,6 @@ class AutocompleteMediator
          mShouldPreventOmniboxAutocomplete = prevent;
      }
  
@@ -724,7 +719,7 @@ diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/voice/VoiceRecognitionUtil.java b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/voice/VoiceRecognitionUtil.java
 --- a/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/voice/VoiceRecognitionUtil.java
 +++ b/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/voice/VoiceRecognitionUtil.java
-@@ -104,6 +104,7 @@ public class VoiceRecognitionUtil {
+@@ -107,6 +107,7 @@ public class VoiceRecognitionUtil {
       * @return {@code true} if recognition is supported. {@code false} otherwise.
       */
      public static boolean isRecognitionIntentPresent(boolean useCachedValue) {

@@ -92,7 +92,7 @@ new file mode 100644
 diff --git a/components/policy/android/java/src/org/chromium/components/policy/AppRestrictionsProvider.java b/components/policy/android/java/src/org/chromium/components/policy/AppRestrictionsProvider.java
 --- a/components/policy/android/java/src/org/chromium/components/policy/AppRestrictionsProvider.java
 +++ b/components/policy/android/java/src/org/chromium/components/policy/AppRestrictionsProvider.java
-@@ -24,6 +24,15 @@ import org.chromium.build.annotations.Nullable;
+@@ -19,6 +19,15 @@ import org.chromium.build.annotations.NullMarked;
  @NullMarked
  public class AppRestrictionsProvider extends AbstractAppRestrictionsProvider {
      private static final String TAG = "AppResProvider";
@@ -107,8 +107,8 @@ diff --git a/components/policy/android/java/src/org/chromium/components/policy/A
 +    }
  
      /**
-      * Get the app restriction information from provided restrictions manager.
-@@ -54,6 +63,9 @@ public class AppRestrictionsProvider extends AbstractAppRestrictionsProvider {
+      * Get the app restriction information from provided user manager.
+@@ -30,6 +39,9 @@ public class AppRestrictionsProvider extends AbstractAppRestrictionsProvider {
       */
      public static Bundle getApplicationRestrictionsFromUserManager(
              UserManager userManager, String packageName) {

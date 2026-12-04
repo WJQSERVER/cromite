@@ -10,7 +10,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../ReaderModeToolbarButtonController.java    |  5 +++--
  .../ContextualPageActionController.java       |  4 ++++
  .../TabbedAppMenuPropertiesDelegate.java      |  4 ----
- .../distiller_ui_handle_android.h             |  4 ++--
+ .../reader_mode_ui_handle_android.h           |  4 ++--
  .../segmentation_platform_config.cc           |  1 +
  .../strings/android_chrome_strings.grd        |  3 +++
  ...tton_group_adaptive_toolbar_preference.xml |  9 ++++++++
@@ -24,18 +24,18 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  14 files changed, 46 insertions(+), 20 deletions(-)
  create mode 100644 cromite_flags/chrome/browser/flags/android/chrome_feature_list_cc/Restore-adaptive-button-in-top-toolbar-customization.inc
 
-diff --git a/chrome/android/java/src/org/chromium/chrome/browser/dom_distiller/ReaderModeToolbarButtonController.java b/chrome/android/java/src/org/chromium/chrome/browser/dom_distiller/ReaderModeToolbarButtonController.java
---- a/chrome/android/java/src/org/chromium/chrome/browser/dom_distiller/ReaderModeToolbarButtonController.java
-+++ b/chrome/android/java/src/org/chromium/chrome/browser/dom_distiller/ReaderModeToolbarButtonController.java
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonController.java b/chrome/android/java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonController.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonController.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonController.java
 @@ -4,6 +4,7 @@
  
- package org.chromium.chrome.browser.dom_distiller;
+ package org.chromium.chrome.browser.reader_mode;
  
 +import android.content.res.Resources;
  import android.content.Context;
  import android.view.View;
  
-@@ -76,9 +77,9 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
+@@ -75,9 +76,9 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
                                          context, R.drawable.ic_mobile_friendly_24dp),
                                  context.getString(R.string.reader_mode_cpa_button_text),
                                  /* supportsTinting= */ true)
@@ -64,7 +64,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/segmentation_pl
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-@@ -1267,10 +1267,6 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+@@ -1269,10 +1269,6 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
                                          /* showIcon= */ false));
                      }
  
@@ -75,11 +75,11 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/Tab
                      AppMenuItemUtils.maybeAddDividerLine(submenuItems, R.id.divider_line_id);
  
                      if (mMoreToolsItemBuilder.shouldShowNameWindowItem()) {
-diff --git a/chrome/browser/android/dom_distiller/distiller_ui_handle_android.h b/chrome/browser/android/dom_distiller/distiller_ui_handle_android.h
---- a/chrome/browser/android/dom_distiller/distiller_ui_handle_android.h
-+++ b/chrome/browser/android/dom_distiller/distiller_ui_handle_android.h
-@@ -26,12 +26,12 @@ class DistillerUIHandleAndroid : public DistillerUIHandle {
-   ~DistillerUIHandleAndroid() override = default;
+diff --git a/chrome/browser/android/reader_mode/reader_mode_ui_handle_android.h b/chrome/browser/android/reader_mode/reader_mode_ui_handle_android.h
+--- a/chrome/browser/android/reader_mode/reader_mode_ui_handle_android.h
++++ b/chrome/browser/android/reader_mode/reader_mode_ui_handle_android.h
+@@ -25,12 +25,12 @@ class ReaderModeUIHandleAndroid : public web_distiller::DistillerUIHandle {
+   ~ReaderModeUIHandleAndroid() override = default;
  
    void set_render_frame_host(content::RenderFrameHost* host) {
 -    render_frame_host_ = host;
@@ -92,7 +92,7 @@ diff --git a/chrome/browser/android/dom_distiller/distiller_ui_handle_android.h 
 +  // raw_ptr<content::RenderFrameHost> render_frame_host_ = nullptr;
  };
  
- }  // namespace android
+ }  // namespace reader_mode::android
 diff --git a/chrome/browser/segmentation_platform/segmentation_platform_config.cc b/chrome/browser/segmentation_platform/segmentation_platform_config.cc
 --- a/chrome/browser/segmentation_platform/segmentation_platform_config.cc
 +++ b/chrome/browser/segmentation_platform/segmentation_platform_config.cc
@@ -107,7 +107,7 @@ diff --git a/chrome/browser/segmentation_platform/segmentation_platform_config.c
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -5303,6 +5303,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -5420,6 +5420,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_READER_MODE_MESSAGE_BUTTON" desc="The label for the button to open the current page in reader mode.">
          View
        </message>
@@ -139,7 +139,7 @@ diff --git a/chrome/browser/ui/android/toolbar/java/res/layout/radio_button_grou
 diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/adaptive/AdaptiveToolbarButtonController.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/adaptive/AdaptiveToolbarButtonController.java
 --- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/adaptive/AdaptiveToolbarButtonController.java
 +++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/adaptive/AdaptiveToolbarButtonController.java
-@@ -420,7 +420,7 @@ public class AdaptiveToolbarButtonController
+@@ -421,7 +421,7 @@ public class AdaptiveToolbarButtonController
      }
  
      private boolean isScreenWideEnoughForButton() {

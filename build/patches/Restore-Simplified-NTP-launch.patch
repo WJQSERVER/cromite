@@ -36,7 +36,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../tile/MostVisitedTilesCoordinator.java     |   4 +-
  .../tile/MostVisitedTilesGridLayout.java      | 287 ++++++++++++++++++
  .../tile/MostVisitedTilesMediator.java        |  28 +-
- .../tile/MostVisitedTilesViewBinder.java      |   8 +-
+ .../tile/MostVisitedTilesViewBinder.java      |  20 +-
  .../tile/TileDragDelegateImpl.java            |  18 +-
  .../suggestions/tile/TileRenderer.java        |  12 +-
  .../suggestions/tile/TilesLinearLayout.java   |   2 +-
@@ -57,7 +57,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
  .../Restore-Simplified-NTP-launch.inc         |  12 +
  .../Restore-Simplified-NTP-launch.inc         |   3 +
  .../Restore-Simplified-NTP-launch.inc         |   1 +
- 51 files changed, 701 insertions(+), 79 deletions(-)
+ 51 files changed, 701 insertions(+), 91 deletions(-)
  create mode 100644 chrome/android/java/res/drawable-hdpi/ic_most_visited_placeholder.png
  create mode 100644 chrome/android/java/res/drawable-mdpi/ic_most_visited_placeholder.png
  create mode 100644 chrome/android/java/res/drawable-xhdpi/ic_most_visited_placeholder.png
@@ -87,7 +87,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
    "java/res/drawable-hdpi/ic_phone_googblue_36dp.png",
    "java/res/drawable-hdpi/ic_photo_camera.png",
    "java/res/drawable-hdpi/ic_place_googblue_36dp.png",
-@@ -543,6 +548,7 @@ chrome_java_resources = [
+@@ -557,6 +562,7 @@ chrome_java_resources = [
    "java/res/layout/manage_space_activity.xml",
    "java/res/layout/material_tooltip.xml",
    "java/res/layout/multiline_spinner_item.xml",
@@ -95,7 +95,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
    "java/res/layout/mv_tiles_layout.xml",
    "java/res/layout/navigation_bubble.xml",
    "java/res/layout/navigation_sheet.xml",
-@@ -551,9 +557,11 @@ chrome_java_resources = [
+@@ -565,9 +571,11 @@ chrome_java_resources = [
    "java/res/layout/new_background_tab_animation_tab_switcher_icon.xml",
    "java/res/layout/new_custom_tab_toolbar.xml",
    "java/res/layout/new_tab_page_incognito.xml",
@@ -110,7 +110,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -699,6 +699,7 @@ chrome_java_sources = [
+@@ -686,6 +686,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/feedback/FeedFeedbackCollector.java",
    "java/src/org/chromium/chrome/browser/feedback/HelpAndFeedbackLauncherImpl.java",
    "java/src/org/chromium/chrome/browser/feedback/ScreenshotTask.java",
@@ -118,7 +118,7 @@ diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java
    "java/src/org/chromium/chrome/browser/findinpage/FindToolbar.java",
    "java/src/org/chromium/chrome/browser/findinpage/FindToolbarManager.java",
    "java/src/org/chromium/chrome/browser/findinpage/FindToolbarObserver.java",
-@@ -1166,6 +1167,7 @@ chrome_java_sources = [
+@@ -1172,6 +1173,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/suggestions/mostvisited/MostVisitedSitesMetadataUtils.java",
    "java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesCoordinator.java",
    "java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesLayout.java",
@@ -572,7 +572,7 @@ diff --git a/chrome/android/java/res/values/attrs.xml b/chrome/android/java/res/
 diff --git a/chrome/android/java/res/values/dimens.xml b/chrome/android/java/res/values/dimens.xml
 --- a/chrome/android/java/res/values/dimens.xml
 +++ b/chrome/android/java/res/values/dimens.xml
-@@ -166,6 +166,8 @@ found in the LICENSE file.
+@@ -163,6 +163,8 @@ found in the LICENSE file.
      <dimen name="find_in_page_popup_margin_end">62dp</dimen>
  
      <!-- NTP dimensions -->
@@ -584,7 +584,7 @@ diff --git a/chrome/android/java/res/values/dimens.xml b/chrome/android/java/res
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -4154,7 +4154,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -4189,7 +4189,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                              startupMetricsTracker,
                              mRootUiCoordinator.getExclusiveAccessManager(),
                              mBackPressManager,
@@ -605,7 +605,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/TabbedModeTabDe
  import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
  import org.chromium.chrome.browser.compositor.CompositorViewHolder;
  import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator;
-@@ -57,6 +58,8 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
+@@ -58,6 +59,8 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
  import java.util.List;
  import java.util.function.Supplier;
  
@@ -614,7 +614,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/TabbedModeTabDe
  /**
   * {@link TabDelegateFactory} class to be used in all {@link Tab} instances owned by a {@link
   * ChromeTabbedActivity}.
-@@ -94,6 +97,7 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
+@@ -95,6 +98,7 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
      private @Nullable NativePageFactory mNativePageFactory;
      private final BackPressManager mBackPressManager;
      private final RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
@@ -622,7 +622,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/TabbedModeTabDe
  
      public TabbedModeTabDelegateFactory(
              ChromeActivity activity,
-@@ -125,7 +129,8 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
+@@ -126,7 +130,8 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
              StartupMetricsTracker startupMetricsTracker,
              @Nullable ExclusiveAccessManager exclusiveAccessManager,
              BackPressManager backPressManager,
@@ -632,7 +632,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/TabbedModeTabDe
          mActivity = activity;
          mAppBrowserControlsVisibilityDelegate = appBrowserControlsVisibilityDelegate;
          mShareDelegateSupplier = shareDelegateSupplier;
-@@ -156,6 +161,7 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
+@@ -157,6 +162,7 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
          mExclusiveAccessManager = exclusiveAccessManager;
          mBackPressManager = backPressManager;
          mRecentlyClosedEntriesManager = recentlyClosedEntriesManager;
@@ -640,7 +640,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/TabbedModeTabDe
      }
  
      @Override
-@@ -230,7 +236,8 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
+@@ -232,7 +238,8 @@ public class TabbedModeTabDelegateFactory implements TabDelegateFactory {
                              mSideUiStateProviderSupplier,
                              mStartupMetricsTracker,
                              mBackPressManager,
@@ -707,7 +707,7 @@ new file mode 100644
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java b/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/identity_disc/IdentityDiscController.java
-@@ -218,7 +218,7 @@ public class IdentityDiscController
+@@ -217,7 +217,7 @@ public class IdentityDiscController
  
          mButtonData.setButtonSpec(
                  buttonSpecWithDrawableAndDescription(mButtonData.getButtonSpec(), profileData));
@@ -814,7 +814,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/native_page/Nat
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java b/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java
-@@ -41,6 +41,7 @@ import org.chromium.chrome.R;
+@@ -43,6 +43,7 @@ import org.chromium.chrome.R;
  import org.chromium.chrome.browser.app.feed.FeedActionDelegateImpl;
  import org.chromium.chrome.browser.back_press.BackPressManager;
  import org.chromium.chrome.browser.bookmarks.BookmarkModel;
@@ -822,7 +822,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
  import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
  import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
  import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
-@@ -431,7 +432,8 @@ public class NewTabPage
+@@ -437,7 +438,8 @@ public class NewTabPage
              TopInsetProvider topInsetProvider,
              OneshotSupplier<SideUiStateProvider> sideUiStateProviderSupplier,
              StartupMetricsTracker startupMetricsTracker,
@@ -832,7 +832,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
          mConstructedTimeNs = System.nanoTime();
          long startMs = tab.getNavigationStartMs();
          mNavigationStartMs = startMs > 0 ? startMs : SystemClock.uptimeMillis();
-@@ -453,7 +455,8 @@ public class NewTabPage
+@@ -460,7 +462,8 @@ public class NewTabPage
  
          SuggestionsNavigationDelegate navigationDelegate =
                  new SuggestionsNavigationDelegate(
@@ -842,7 +842,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.
          mNewTabPageManager =
                  new NewTabPageManagerImpl(
                          navigationDelegate, profile, nativePageHost, snackbarManager);
-@@ -977,6 +980,7 @@ public class NewTabPage
+@@ -1007,6 +1010,7 @@ public class NewTabPage
      /**
       * @return Whether the location bar is shown in the NTP.
       */
@@ -863,9 +863,9 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
  import android.view.ViewGroup;
 -import android.view.ViewStub;
  
- import androidx.annotation.DrawableRes;
  import androidx.annotation.VisibleForTesting;
-@@ -82,6 +82,9 @@ import org.chromium.chrome.browser.setup_list.SetupListManager;
+ 
+@@ -81,6 +81,9 @@ import org.chromium.chrome.browser.setup_list.SetupListManager;
  import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
  import org.chromium.chrome.browser.suggestions.tile.MostVisitedTilesCoordinator;
  import org.chromium.chrome.browser.suggestions.tile.TileGroup;
@@ -875,7 +875,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
  import org.chromium.chrome.browser.tab.Tab;
  import org.chromium.chrome.browser.tab.TabLaunchType;
  import org.chromium.chrome.browser.tab.TabSelectionType;
-@@ -210,6 +213,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -205,6 +208,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
      private @Nullable NtpCustomizationCoordinator mNtpCustomizationCoordinator;
      private @Nullable SideUiStateProvider mSideUiStateProvider;
  
@@ -885,7 +885,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
      /**
       * Whether the tiles shown in the layout have finished loading. With {@link #mHasShownView},
       * it's one of the 2 flags used to track initialization progress.
-@@ -225,7 +231,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -220,7 +226,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
      private boolean mInitialized;
  
      private float mUrlFocusChangePercent;
@@ -894,7 +894,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
  
      /** Flag used to request some layout changes after the next layout pass is completed. */
      private boolean mTileCountChanged;
-@@ -469,6 +475,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -464,6 +470,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
          mSearchEngineService.addIconObserver(mSearchEngineIconObserver);
          setSearchBoxTextAppearance();
  
@@ -902,7 +902,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
          initializeSearchBoxTextView();
  
          if (mIsAim3pEntrypointEnabled) {
-@@ -957,6 +964,8 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -959,6 +966,8 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
       * @param isGoogle Whether the search provider is Google.
       */
      void setSearchProviderInfo(boolean hasLogo, boolean isGoogle) {
@@ -911,7 +911,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
          boolean isSearchProviderIsGoogleChanged =
                  mSearchProviderInfoDelegate.getSearchProviderIsGoogle() != isGoogle;
          // Always calls mSearchProviderInfoDelegate.setSearchProviderInfo() as the first one to
-@@ -1103,6 +1112,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -1105,6 +1114,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
       * @param disable Whether to disable the animations.
       */
      void setUrlFocusAnimationsDisabled(boolean disable) {
@@ -919,7 +919,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
          if (disable == mDisableUrlFocusChangeAnimations) return;
          if (disable) {
              // Force reset layout translation Y to prevent elements from staying stuck off-screen.
-@@ -1320,7 +1330,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -1322,7 +1332,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
          if (!mHasShownView) {
              mHasShownView = true;
              onInitializationProgressChanged();
@@ -928,7 +928,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
              TraceEvent.instant("NewTabPageSearchAvailable");
          }
      }
-@@ -1739,6 +1749,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -1680,6 +1690,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
  
      @SuppressWarnings("NullAway")
      public void destroy() {
@@ -938,7 +938,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
          if (mNtpCustomizationCoordinator != null) {
              mNtpCustomizationCoordinator.destroy();
              mNtpCustomizationCoordinator = null;
-@@ -1840,6 +1853,36 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -1781,6 +1794,36 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
          }
      }
  
@@ -1373,7 +1373,7 @@ new file mode 100644
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesMediator.java b/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesMediator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesMediator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesMediator.java
-@@ -13,7 +13,6 @@ import android.content.Context;
+@@ -14,7 +14,6 @@ import android.content.Context;
  import android.content.res.Configuration;
  import android.content.res.Resources;
  import android.view.View;
@@ -1381,7 +1381,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
  import android.view.ViewGroup.MarginLayoutParams;
  
  import org.chromium.build.annotations.Initializer;
-@@ -50,7 +49,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -51,7 +50,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
      private final Resources mResources;
      private final UiConfig mUiConfig;
      private final View mMvTilesContainerLayout;
@@ -1390,7 +1390,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
      private final PropertyModel mModel;
      private final boolean mIsLff;
      private final int mTileViewLandscapePadding;
-@@ -72,7 +71,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -73,7 +72,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
      public MostVisitedTilesMediator(
              Context context,
              UiConfig uiConfig,
@@ -1399,7 +1399,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
              TileRenderer renderer,
              PropertyModel propertyModel,
              boolean isLff,
-@@ -87,7 +86,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -88,7 +87,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
          mSnapshotTileGridChangedRunnable = snapshotTileGridChangedRunnable;
          mTileCountChangedRunnable = tileCountChangedRunnable;
          mMvTilesContainerLayout = mvTilesContainerLayout;
@@ -1408,7 +1408,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
  
          mTileViewLandscapePadding =
                  mResources.getDimensionPixelSize(R.dimen.tile_view_padding_landscape);
-@@ -152,6 +151,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -156,6 +155,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
          mRenderer.renderTileSection(tiles, mMvTilesLayout, mTileGroup.getTileSetupDelegate());
          mTileGroup.notifyTilesRendered();
          updateTilesView();
@@ -1416,7 +1416,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
  
          if (mSnapshotTileGridChangedRunnable != null) mSnapshotTileGridChangedRunnable.run();
          MostVisitedSitesMetadataUtils.getInstance().saveSuggestionListsToFile(tiles);
-@@ -170,10 +170,14 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -174,10 +174,14 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
       * Sets the visibility of the Most Visited Tiles (MVT) section.
       *
       * <p>The visibility of MVT is controlled by a user accessible toggle. The section will be
@@ -1433,7 +1433,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
      }
  
      @Override
-@@ -190,12 +194,10 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -194,12 +198,10 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
  
      @Override
      public void onCustomTileCreation(Tile tile) {
@@ -1446,7 +1446,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
      }
  
      public void onConfigurationChanged() {
-@@ -240,13 +242,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -244,13 +246,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
          marginLayoutParams.leftMargin = lateralMargin;
          marginLayoutParams.rightMargin = lateralMargin;
  
@@ -1461,7 +1461,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
      }
  
      /**
-@@ -339,7 +335,5 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
+@@ -343,7 +339,5 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
  
          double firstTileScore = mTileGroup.getSuggestionScore(firstTile.getUrl());
          if (firstTileScore < MVT_CUSTOMIZATION_IPH_TILE_SCORE_THRESHOULD) return;
@@ -1472,7 +1472,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesViewBinder.java b/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesViewBinder.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesViewBinder.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesViewBinder.java
-@@ -20,9 +20,9 @@ final class MostVisitedTilesViewBinder {
+@@ -23,9 +23,9 @@ final class MostVisitedTilesViewBinder {
      /** The view holder holds the most visited container layout and most visited tiles layout. */
      public static class ViewHolder {
          public final View mvContainerLayout;
@@ -1484,7 +1484,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
              this.mvContainerLayout = mvContainerLayout;
              this.mvTilesLayout = mvTilesLayout;
          }
-@@ -32,10 +32,6 @@ final class MostVisitedTilesViewBinder {
+@@ -35,22 +35,6 @@ final class MostVisitedTilesViewBinder {
          if (IS_VISIBLE == propertyKey) {
              viewHolder.mvContainerLayout.setVisibility(
                      model.get(IS_VISIBLE) ? View.VISIBLE : View.GONE);
@@ -1492,6 +1492,18 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
 -            viewHolder.mvTilesLayout.setIntervalMargins(model.get(HORIZONTAL_INTERVAL_PADDINGS));
 -        } else if (HORIZONTAL_EDGE_PADDINGS == propertyKey) {
 -            viewHolder.mvTilesLayout.setEdgeMargins(model.get(HORIZONTAL_EDGE_PADDINGS));
+-        } else if (CONTAINER_WRAPS_TILES == propertyKey) {
+-            // False keeps the container's XML layout params, which are correct for every parent.
+-            if (!model.get(CONTAINER_WRAPS_TILES)) return;
+-
+-            // Replace the XML's 0dp/weight 1 so the container hugs its tiles instead of filling the
+-            // row, and stop the tiles from expanding their edge padding to the full width.
+-            LinearLayout.LayoutParams layoutParams =
+-                    (LinearLayout.LayoutParams) viewHolder.mvContainerLayout.getLayoutParams();
+-            layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+-            layoutParams.weight = 0;
+-            viewHolder.mvContainerLayout.setLayoutParams(layoutParams);
+-            viewHolder.mvTilesLayout.setForceWrapTiles(true);
          }
      }
  }
@@ -1598,7 +1610,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
          SuggestionsTileView tileView =
                  (SuggestionsTileView)
                          LayoutInflater.from(parent.getContext())
-@@ -322,7 +322,7 @@ public class TileRenderer {
+@@ -327,7 +327,7 @@ public class TileRenderer {
          return tileView;
      }
  
@@ -1607,7 +1619,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
          return (SuggestionsTileVerticalDivider)
                  LayoutInflater.from(parent.getContext())
                          .inflate(R.layout.suggestions_tile_vertical_divider, parent, false);
-@@ -339,7 +339,7 @@ public class TileRenderer {
+@@ -344,7 +344,7 @@ public class TileRenderer {
      }
  
      TileView buildAddCustomLinksButton(
@@ -1631,7 +1643,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/suggestions/til
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
-@@ -3811,7 +3811,9 @@ public class ToolbarManager
+@@ -3809,7 +3809,9 @@ public class ToolbarManager
      private void checkIfNtpShowingWithNoPendingLoad() {
          boolean isNtpUrl = UrlUtilities.isNtpUrl(mLocationBarModel.getCurrentGurl());
          if (isNtpUrl && getNewTabPageForCurrentTab() != null) {
@@ -1657,10 +1669,10 @@ diff --git a/chrome/browser/engagement/important_sites_util.cc b/chrome/browser/
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -456,6 +456,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
-     &kInterruptiveIphCooldownGroup,
+@@ -459,6 +459,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+     &kInlinePdfV2Incognito,
+     &kInlineUpdateFlow,
      &kKeyboardEscBackNavigation,
-     &kLensOnQuickActionSearchWidget,
 +    &kSimplifiedNTP,
      &kLinkHoverStatusBar,
      &kLoadAllTabsAtStartup,
@@ -1668,7 +1680,7 @@ diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browse
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -693,6 +693,7 @@ public abstract class ChromeFeatureList {
+@@ -743,6 +743,7 @@ public abstract class ChromeFeatureList {
              "MediaCaptureNotificationRefreshMediaTypes";
      public static final String MIGRATE_MANAGEMENT_TO_WEBUI_ON_MOBILE =
              "MigrateManagementPageToWebUIOnMobile";
@@ -1704,7 +1716,7 @@ diff --git a/chrome/browser/segmentation_platform/android/java/src/org/chromium/
 diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java b/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java
 --- a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java
 +++ b/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/browser/ui/native_page/NativePage.java
-@@ -134,6 +134,11 @@ public interface NativePage {
+@@ -135,6 +135,11 @@ public interface NativePage {
          return 0;
      }
  
@@ -1719,7 +1731,7 @@ diff --git a/chrome/browser/ui/android/native_page/java/src/org/chromium/chrome/
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -4192,6 +4192,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -4289,6 +4289,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_RECENT_TABS" desc="Text for button to show 'Recent tabs', i.e. recently closed tabs and tabs that are open on other devices [CHAR_LIMIT=20]">
          Recent tabs
        </message>
@@ -1735,7 +1747,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionController.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionController.java
 --- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionController.java
 +++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionController.java
-@@ -805,11 +805,16 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
+@@ -837,11 +837,16 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
      /** Returns whether the toolbar will be shown on top for the supplied tab. */
      public static boolean shouldShowToolbarOnTop(@Nullable Tab tab) {
          // TODO(https://g-issues.chromium.org/issues/420271795): consider fakebox presence here.
@@ -1756,15 +1768,15 @@ diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionControllerTest.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionControllerTest.java
 --- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionControllerTest.java
 +++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/ToolbarPositionControllerTest.java
-@@ -77,6 +77,7 @@ import org.chromium.chrome.browser.toolbar.settings.AddressBarPreference;
- import org.chromium.chrome.browser.toolbar.top.ToolbarLayout;
+@@ -79,6 +79,7 @@ import org.chromium.chrome.browser.toolbar.top.ToolbarLayout;
  import org.chromium.chrome.browser.toolbar.top.ToolbarPhone;
+ import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
  import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
 +import org.chromium.chrome.browser.ui.native_page.NativePage;
  import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
  import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
  import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-@@ -938,6 +939,9 @@ public class ToolbarPositionControllerTest {
+@@ -946,6 +947,9 @@ public class ToolbarPositionControllerTest {
      public void shouldShowToolbarOnTop_withNtpUrl() {
          Tab tab = mock(Tab.class);
          doReturn(new GURL(UrlConstantResolver.getOriginalNativeNtpUrl())).when(tab).getUrl();
@@ -1774,7 +1786,7 @@ diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/brow
  
          // By default, Toolbar should be anchored on top.
          setUserToolbarAnchorPreference(/* showToolbarOnTop= */ null);
-@@ -953,6 +957,22 @@ public class ToolbarPositionControllerTest {
+@@ -961,6 +965,22 @@ public class ToolbarPositionControllerTest {
          assertTrue(ToolbarPositionController.shouldShowToolbarOnTop(tab));
      }
  
@@ -1824,7 +1836,7 @@ diff --git a/components/ntp_tiles/custom_links_store.cc b/components/ntp_tiles/c
 diff --git a/components/omnibox/common/omnibox_features.cc b/components/omnibox/common/omnibox_features.cc
 --- a/components/omnibox/common/omnibox_features.cc
 +++ b/components/omnibox/common/omnibox_features.cc
-@@ -372,6 +372,7 @@ BASE_FEATURE(kOmniboxDebounceKeyboardVisibility, ENABLED);
+@@ -393,6 +393,7 @@ BASE_FEATURE(kOmniboxSkipRedundantLocationBarUpdates, ENABLED);
  BASE_FEATURE(kDefaultTypedNavigationsToHttps,
               "OmniboxDefaultTypedNavigationsToHttps",
               enable_if(IS_IOS));
@@ -1832,7 +1844,7 @@ diff --git a/components/omnibox/common/omnibox_features.cc b/components/omnibox/
  
  // Override the delay to create a spare renderer when the omnibox is focused
  // on Android.
-@@ -481,6 +482,7 @@ BASE_FEATURE(kOmniboxMobileParityUpdate, ENABLED);
+@@ -507,6 +508,7 @@ BASE_FEATURE(kOmniboxMobileParityUpdate, ENABLED);
  // Updates various NTP/Omnibox assets and descriptions for visual alignment on
  // Android and iOS, V2.
  BASE_FEATURE(kOmniboxMobileParityUpdateV2, ENABLED);

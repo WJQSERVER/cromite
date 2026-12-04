@@ -36,7 +36,7 @@ diff --git a/components/feed/core/shared_prefs/pref_names.cc b/components/feed/c
 diff --git a/components/feed/feed_feature_list.cc b/components/feed/feed_feature_list.cc
 --- a/components/feed/feed_feature_list.cc
 +++ b/components/feed/feed_feature_list.cc
-@@ -69,4 +69,7 @@ BASE_FEATURE(kFeedNullItemAnimatorOnScrollRestore,
+@@ -68,4 +68,7 @@ BASE_FEATURE(kFeedNullItemAnimatorOnScrollRestore,
  
  BASE_FEATURE_PARAM(base::TimeDelta, kFeedCloseRefreshDelay, &kInterestFeedV2,
                      "feed_close_refresh_delay", base::Minutes(30));

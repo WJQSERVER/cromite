@@ -26,7 +26,7 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/browser/net/profile_network_context_service.cc
 --- a/chrome/browser/net/profile_network_context_service.cc
 +++ b/chrome/browser/net/profile_network_context_service.cc
-@@ -647,7 +647,7 @@ void ProfileNetworkContextService::ConfigureNetworkContextParams(
+@@ -646,7 +646,7 @@ void ProfileNetworkContextService::ConfigureNetworkContextParams(
  void ProfileNetworkContextService::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
    registry->RegisterBooleanPref(embedder_support::kAlternateErrorPagesEnabled,
@@ -38,7 +38,7 @@ diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/brow
 diff --git a/chrome/browser/ssl/BUILD.gn b/chrome/browser/ssl/BUILD.gn
 --- a/chrome/browser/ssl/BUILD.gn
 +++ b/chrome/browser/ssl/BUILD.gn
-@@ -317,7 +317,7 @@ if (!is_android) {
+@@ -324,7 +324,7 @@ if (!is_android) {
        "//base",
        "//build:branding_buildflags",
        "//chrome/browser:chrome_content_browser_client",
@@ -62,7 +62,7 @@ diff --git a/chrome/browser/ssl/chrome_security_blocking_page_factory.cc b/chrom
 -      base::android::AttachCurrentThread());
 -  content::OpenURLParams params =
 -      content::OpenURLParams::CreateBrowserInitiated(
--          GURL(url), WindowOpenDisposition::kNewForegroundTab,
+-          GURL(url), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
 -          ui::PAGE_TRANSITION_LINK);
 -  web_contents->OpenURL(params, /*navigation_handle_callback=*/{});
 -#else

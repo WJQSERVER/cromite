@@ -20,7 +20,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
  import org.chromium.components.browser_ui.util.TraceEventVectorDrawableCompat;
  
  /**
-@@ -210,8 +211,12 @@ public class SettingsMenuHelper {
+@@ -224,8 +225,12 @@ public class SettingsMenuHelper {
              return true;
          } else if (item.getItemId() == R.id.menu_id_general_help) {
              RecordUserAction.record("Settings.MobileHelpAndFeedback");

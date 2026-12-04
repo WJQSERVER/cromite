@@ -65,7 +65,7 @@ diff --git a/base/base_switches.h b/base/base_switches.h
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -674,6 +674,8 @@ chrome_java_resources = [
+@@ -690,6 +690,8 @@ chrome_java_resources = [
    "java/res/xml/tracing_preferences.xml",
    "java/res/xml/unified_account_settings_preferences.xml",
    "java/res/xml/universal_opt_out_preferences.xml",
@@ -77,7 +77,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -1003,6 +1003,7 @@ chrome_java_sources = [
+@@ -990,6 +990,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/payments/ui/DimmingDialog.java",
    "java/src/org/chromium/chrome/browser/payments/ui/LineItem.java",
    "java/src/org/chromium/chrome/browser/payments/ui/PaymentAppComparator.java",
@@ -245,7 +245,7 @@ new file mode 100644
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/app/ChromeActivity.java
-@@ -3516,7 +3516,10 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
+@@ -3492,7 +3492,10 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                      currentProfile, currentTab.getUrl(), usingDesktopUserAgent);
              // Use TabUtils.switchUserAgent() instead of Tab.reload(). Because we need to reload
              // with LoadOriginalRequestURL. See http://crbug.com/40894824 for details.
@@ -555,18 +555,18 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.jav
 +import org.chromium.components.content_settings.ContentSettingsType;
 +import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
  import org.chromium.components.autofill.BrowserSelectionActionMenuDelegate;
- import org.chromium.components.dom_distiller.core.DomDistillerUrlUtils;
  import org.chromium.components.embedder_support.contextmenu.ContextMenuPopulatorFactory;
-@@ -119,6 +122,8 @@ import org.chromium.components.tabs.DetachReason;
- import org.chromium.components.tabs.TabAlert;
+ import org.chromium.components.embedder_support.util.UrlConstants;
+@@ -119,6 +122,8 @@ import org.chromium.components.tabs.TabAlert;
  import org.chromium.components.url_formatter.UrlFormatter;
  import org.chromium.components.user_prefs.UserPrefs;
+ import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 +import org.chromium.content_public.browser.NavigationController;
 +import org.chromium.components.embedder_support.util.UrlUtilities;
  import org.chromium.content_public.browser.LoadUrlParams;
  import org.chromium.content_public.browser.NavigationResult;
  import org.chromium.content_public.browser.SelectionPopupController;
-@@ -2872,9 +2877,6 @@ class TabImpl implements Tab, TabInternal {
+@@ -2849,9 +2854,6 @@ class TabImpl implements Tab {
              }
  
              if (mWebContents != null) {
@@ -576,7 +576,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.jav
                  var navigationController = mWebContents.getNavigationController();
                  if (navigationController != null) {
                      navigationController.loadIfNecessary();
-@@ -3372,6 +3374,11 @@ class TabImpl implements Tab, TabInternal {
+@@ -3354,6 +3356,11 @@ class TabImpl implements Tab {
              url = webContents.getVisibleUrl();
          }
  
@@ -588,7 +588,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.jav
          boolean shouldRequestDesktopSite =
                  DesktopSiteUtils.shouldOverrideDesktopSite(mProfile, url, getContext());
  
-@@ -3394,6 +3401,50 @@ class TabImpl implements Tab, TabInternal {
+@@ -3376,6 +3383,50 @@ class TabImpl implements Tab {
                  "Android.RequestDesktopSite.UseDesktopUserAgent", value);
      }
  
@@ -639,7 +639,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.jav
      private void switchUserAgentIfNeeded() {
          if (calculateUserAgentOverrideOption(null) == UserAgentOverrideOption.INHERIT
                  || getWebContents() == null
-@@ -3403,7 +3454,7 @@ class TabImpl implements Tab, TabInternal {
+@@ -3385,7 +3436,7 @@ class TabImpl implements Tab {
          }
          boolean usingDesktopUserAgent =
                  getWebContents().getNavigationController().getUseDesktopUserAgent();
@@ -651,9 +651,9 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.jav
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java
-@@ -110,12 +110,8 @@ public class TabUtils {
+@@ -105,12 +105,8 @@ public class TabUtils {
+      * @param tab The tab to be switched the user agent.
       * @param switchToDesktop Whether switching the user agent to desktop.
-      * @param caller The caller of this method.
       */
 -    public static void switchUserAgent(Tab tab, boolean switchToDesktop) {
 -        final boolean reloadOnChange = !tab.isNativePage();
@@ -900,7 +900,7 @@ diff --git a/chrome/browser/content_settings/request_desktop_site_web_contents_o
 diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
 --- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
 +++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
-@@ -1354,8 +1354,6 @@ public final class ChromePreferenceKeys {
+@@ -1372,8 +1372,6 @@ public final class ChromePreferenceKeys {
                  SIGNIN_PROMO_NTP_FIRST_SHOWN_TIME,
                  SIGNIN_PROMO_NTP_LAST_SHOWN_TIME,
                  SYNC_PROMO_TOTAL_SHOW_COUNT,
@@ -930,7 +930,7 @@ diff --git a/chrome/browser/privacy/settings/java/src/org/chromium/chrome/browse
 diff --git a/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/Tab.java b/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/Tab.java
 --- a/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/Tab.java
 +++ b/chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/Tab.java
-@@ -395,6 +395,8 @@ public interface Tab extends TabLifecycle {
+@@ -406,6 +406,8 @@ public interface Tab extends TabLifecycle {
      /** Goes to the navigation entry after the current one. */
      void goForward();
  
@@ -954,7 +954,7 @@ diff --git a/chrome/browser/tabwindow/android/java/src/org/chromium/chrome/brows
 diff --git a/chrome/browser/tabwindow/internal/android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerImpl.java b/chrome/browser/tabwindow/internal/android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerImpl.java
 --- a/chrome/browser/tabwindow/internal/android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerImpl.java
 +++ b/chrome/browser/tabwindow/internal/android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerImpl.java
-@@ -487,6 +487,24 @@ public class TabWindowManagerImpl implements TabWindowManager {
+@@ -492,6 +492,24 @@ public class TabWindowManagerImpl implements TabWindowManager {
          return null;
      }
  
@@ -1029,7 +1029,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -1161,6 +1161,14 @@ inline constexpr char kNaviOnboardGroup[] = "browser.navi_onboard_group";
+@@ -1043,6 +1043,14 @@ inline constexpr char kNaviOnboardGroup[] = "browser.navi_onboard_group";
  inline constexpr char kHadThreeConsecutiveNotificationPermissionDenies[] =
      "profile.content_settings.had_three_consecutive_denies.notifications";
  
@@ -1204,7 +1204,7 @@ diff --git a/content/browser/renderer_host/navigation_controller_android.h b/con
 diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
 --- a/content/browser/renderer_host/render_process_host_impl.cc
 +++ b/content/browser/renderer_host/render_process_host_impl.cc
-@@ -4090,6 +4090,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+@@ -4115,6 +4115,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
  #if BUILDFLAG(IS_CHROMEOS)
        switches::kSchedulerBoostUrgent,
  #endif
@@ -1223,7 +1223,7 @@ diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser
  #include "base/check_op.h"
  #include "base/command_line.h"
  #include "base/containers/flat_set.h"
-@@ -2600,8 +2601,6 @@ void WebContentsImpl::SetUserAgentOverride(
+@@ -2605,8 +2606,6 @@ void WebContentsImpl::SetUserAgentOverride(
    OPTIONAL_TRACE_EVENT2("content", "WebContentsImpl::SetUserAgentOverride",
                          "ua_override", ua_override.ua_string_override,
                          "override_in_new_tabs", override_in_new_tabs);
@@ -1232,7 +1232,7 @@ diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser
  
    if (GetUserAgentOverride() == ua_override) {
      return;
-@@ -4119,6 +4118,9 @@ const blink::web_pref::WebPreferences WebContentsImpl::ComputeWebPreferences(
+@@ -4140,6 +4139,9 @@ const blink::web_pref::WebPreferences WebContentsImpl::ComputeWebPreferences(
  #else
      prefs.viewport_meta_enabled = false;
  #endif
@@ -1265,7 +1265,7 @@ diff --git a/content/public/android/java/src/org/chromium/content/browser/frameh
 diff --git a/content/renderer/render_thread_impl.cc b/content/renderer/render_thread_impl.cc
 --- a/content/renderer/render_thread_impl.cc
 +++ b/content/renderer/render_thread_impl.cc
-@@ -861,7 +861,6 @@ void RenderThreadImpl::InitializeRenderer(
+@@ -863,7 +863,6 @@ void RenderThreadImpl::InitializeRenderer(
      uint64_t trace_id) {
    TRACE_EVENT("navigation", "RenderThreadImpl::InitializeRenderer",
                perfetto::TerminatingFlow::Global(trace_id));

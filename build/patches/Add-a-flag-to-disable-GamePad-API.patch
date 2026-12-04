@@ -82,7 +82,7 @@ diff --git a/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc b/t
  #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
  #include "third_party/blink/public/platform/task_type.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_gamepad_mapping_type.h"
-@@ -89,6 +90,9 @@ NavigatorGamepad& NavigatorGamepad::From(Navigator& navigator) {
+@@ -90,6 +91,9 @@ NavigatorGamepad& NavigatorGamepad::From(Navigator& navigator) {
  HeapVector<Member<Gamepad>> NavigatorGamepad::getGamepads(
      Navigator& navigator,
      ExceptionState& exception_state) {
@@ -92,7 +92,7 @@ diff --git a/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc b/t
    if (!navigator.DomWindow()) {
      // Using an existing NavigatorGamepad if one exists, but don't create one
      // for a detached window, as its subclasses depend on a non-null window.
-@@ -440,6 +444,8 @@ void NavigatorGamepad::MaybeDispatchGamepadEvents(
+@@ -446,6 +450,8 @@ void NavigatorGamepad::MaybeDispatchGamepadEvents(
  void NavigatorGamepad::DispatchGamepadConnectionChangedEvent(
      const AtomicString& event_name,
      Gamepad* gamepad) {

@@ -13,8 +13,8 @@ you can remove the message by going to chrome://flags/#no-hw-aes-warning
  base/base_switches.h                                   |  2 ++
  chrome/BUILD.gn                                        |  2 ++
  chrome/app/chrome_main_delegate.cc                     | 10 +++++++++-
- chrome/app/generated_resources.grd                     |  4 ++++
- chrome/browser/ui/startup/bad_flags_prompt.cc          |  9 +++++++++
+ chrome/app/generated_resources.grd                     |  3 +++
+ chrome/browser/ui/startup/bad_flags_prompt.cc          | 10 ++++++++++
  .../browser/renderer_host/render_process_host_impl.cc  |  1 +
  .../Warning-message-for-unsupported-hardware-aes.inc   | 10 ++++++++++
  .../Warning-message-for-unsupported-hardware-aes.inc   |  4 ++++
@@ -39,7 +39,7 @@ diff --git a/base/base_switches.h b/base/base_switches.h
 diff --git a/chrome/BUILD.gn b/chrome/BUILD.gn
 --- a/chrome/BUILD.gn
 +++ b/chrome/BUILD.gn
-@@ -1838,6 +1838,8 @@ if (is_android) {
+@@ -1840,6 +1840,8 @@ if (is_android) {
        "//chrome/common/profiler",
        "//chrome/gpu",
        "//chrome/renderer",
@@ -83,7 +83,7 @@ diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegat
  #include "base/files/important_file_writer_cleaner.h"
  #include "base/process/launch.h"
  #include "base/process/process_handle.h"
-@@ -1263,6 +1265,12 @@ std::optional<int> ChromeMainDelegate::BasicStartupComplete() {
+@@ -1279,6 +1281,12 @@ std::optional<int> ChromeMainDelegate::BasicStartupComplete() {
    }
  #endif
  
@@ -99,21 +99,20 @@ diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegat
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -7208,6 +7208,10 @@ Keep your key file in a safe place. You will need it to create new versions of y
+@@ -6918,6 +6918,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
          Chrome is loading flags from a command-line file. Stability and security may be affected.
        </message>
  
 +      <message name="IDS_UNSUPPORTED_AES_HARDWARE" desc="Message shown when an unsupported hardware">
 +        Your device does not support hardware aes, so it is easier to track you at the network level.
 +      </message>
-+
-       <!-- Bad Environment Variables Infobar-->
-       <message name="IDS_BAD_ENVIRONMENT_VARIABLES_WARNING_MESSAGE" desc="Message shown when an unsupported environment variable is used [Keep it short so it fits in the infobar.]">
-         You are using an unsupported environment variable: <ph name="BAD_VAR">$1<ex>SSLKEYLOGFILE</ex></ph>. Stability and security will suffer.
+       <!-- Blocked Displaying/Running Insecure Content bubble -->
+       <message name="IDS_BLOCKED_DISPLAYING_INSECURE_CONTENT_TITLE" desc="Title of the bubble shown when a message has asked Chrome to display mixed content.">
+         Insecure content blocked
 diff --git a/chrome/browser/ui/startup/bad_flags_prompt.cc b/chrome/browser/ui/startup/bad_flags_prompt.cc
 --- a/chrome/browser/ui/startup/bad_flags_prompt.cc
 +++ b/chrome/browser/ui/startup/bad_flags_prompt.cc
-@@ -355,6 +355,15 @@ void ShowBadFlagsPrompt(content::WebContents* web_contents) {
+@@ -360,6 +360,16 @@ void ShowBadFlagsPrompt(content::WebContents* web_contents) {
        return;
      }
    }
@@ -121,6 +120,7 @@ diff --git a/chrome/browser/ui/startup/bad_flags_prompt.cc b/chrome/browser/ui/s
 +  if (base::FeatureList::IsEnabled(features::kNoAESHardwareMessage) &&
 +        base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kNoAESHardware)) {
 +    CreateSimpleAlertInfoBar(
++        ConfirmInfoBarCreationAllowlist::GetPassKeyForMigration(),
 +        infobars::ContentInfoBarManager::FromWebContents(web_contents),
 +        infobars::InfoBarDelegate::BAD_FLAGS_INFOBAR_DELEGATE, nullptr,
 +        l10n_util::GetStringUTF16(IDS_UNSUPPORTED_AES_HARDWARE),
@@ -132,7 +132,7 @@ diff --git a/chrome/browser/ui/startup/bad_flags_prompt.cc b/chrome/browser/ui/s
 diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
 --- a/content/browser/renderer_host/render_process_host_impl.cc
 +++ b/content/browser/renderer_host/render_process_host_impl.cc
-@@ -4095,6 +4095,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+@@ -4121,6 +4121,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
        switches::kSchedulerBoostUrgent,
  #endif
      switches::kDesktopModeViewportMetaEnabled,

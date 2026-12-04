@@ -58,7 +58,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -2158,11 +2158,27 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2179,11 +2179,27 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              return false;
          }
  
@@ -87,7 +87,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
                  && tabOpenType == TabOpenType.OPEN_NEW_TAB
                  && loadUrlParams.getReferrer() == null
                  && loadUrlParams.getVerbatimHeaders() == null) {
-@@ -5452,8 +5468,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -5544,8 +5560,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              return firstTab;
          }
  
@@ -100,7 +100,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
                          .launchUrlFromExternalApp(
                                  loadUrlParams, externalAppId, forceNewTab, intent);
          maybeSetAppIdForViewIntent(tab, intent);
-@@ -5462,8 +5481,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -5554,8 +5573,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
  
      private void maybeSetAppIdForViewIntent(@Nullable Tab tab, Intent intent) {
          if (!ChromeFeatureList.sAppSpecificHistoryViewIntent.isEnabled()) return;
@@ -133,7 +133,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/LaunchIntentDis
  /**
   * Dispatches incoming intents to the appropriate activity based on the current configuration and
   * Intent fired.
-@@ -329,6 +333,9 @@ public class LaunchIntentDispatcher {
+@@ -328,6 +332,9 @@ public class LaunchIntentDispatcher {
       */
      public static boolean isCustomTabIntent(Intent intent) {
          if (intent == null) return false;
@@ -142,8 +142,8 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/LaunchIntentDis
 +            return false;
          Log.w(
                  TAG,
-                 "CustomTabsIntent#shouldAlwaysUseBrowserUI() = "
-@@ -360,6 +367,10 @@ public class LaunchIntentDispatcher {
+                 "CustomTabsIntent#shouldAlwaysUseBrowserUI() = %b",
+@@ -359,6 +366,10 @@ public class LaunchIntentDispatcher {
          // Make sure the result of the CustomTabActivity is forwarded to the client.
          newIntent.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT);
  
@@ -154,7 +154,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/LaunchIntentDis
          // Since configureIntentForResizableCustomTab() might change the componenet/class
          // associated with the passed intent, it needs to be called after #setClassName(context,
          // CustomTabActivity.class.getName());
-@@ -563,6 +574,17 @@ public class LaunchIntentDispatcher {
+@@ -562,6 +573,17 @@ public class LaunchIntentDispatcher {
          return BuildCompat.isAtLeastU() ? mActivity.getLaunchedFromPackage() : null;
      }
  
@@ -218,7 +218,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
                  @BackgroundInteractBehavior
                  int backgroundInteractBehavior =
                          IntentUtils.safeGetIntExtra(
-@@ -1445,7 +1445,9 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
+@@ -1463,7 +1463,9 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
      public @CustomTabProfileType int getCustomTabMode() {
          return AlwaysIncognitoLinkInterceptor.isAlwaysIncognito()
                  ? CustomTabProfileType.INCOGNITO
@@ -232,7 +232,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabsConnection.java b/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabsConnection.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabsConnection.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabsConnection.java
-@@ -765,7 +765,7 @@ public class CustomTabsConnection {
+@@ -763,7 +763,7 @@ public class CustomTabsConnection {
          ThreadUtils.assertOnUiThread();
          if (extras == null) return;
          int[] experimentIds =
@@ -241,7 +241,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Cust
          if (experimentIds == null) return;
          // When ids are set through cct, they should not override existing ids.
          boolean override = false;
-@@ -950,6 +950,7 @@ public class CustomTabsConnection {
+@@ -948,6 +948,7 @@ public class CustomTabsConnection {
          PostTask.postTask(
                  TaskTraits.UI_DEFAULT,
                  () -> {
@@ -352,7 +352,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/setting
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -893,7 +893,9 @@ BASE_FEATURE(kLongScreenshotsNumViewports, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -931,7 +931,9 @@ BASE_FEATURE(kLongScreenshotsNumViewports, base::FEATURE_DISABLED_BY_DEFAULT);
  // Enables an experimental feature which forces mayLaunchUrl to use a different
  // storage partition. This may reduce performance. This should not be enabled by
  // default.
@@ -366,7 +366,7 @@ diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browse
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -1317,6 +1317,8 @@ public abstract class ChromeFeatureList {
+@@ -1393,6 +1393,8 @@ public abstract class ChromeFeatureList {
                      MIGRATE_MANAGEMENT_TO_WEBUI_ON_MOBILE,
                      /* defaultValue= */ true,
                      /* defaultValueInTests= */ true);
@@ -375,7 +375,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
      public static final CachedFlag sMostVisitedTilesReselect =
              newCachedFlag(MOST_VISITED_TILES_RESELECT, false);
      public static final CachedFlag sMoveToFrontInLaunchIntentDispatcher =
-@@ -1622,6 +1624,7 @@ public abstract class ChromeFeatureList {
+@@ -1702,6 +1704,7 @@ public abstract class ChromeFeatureList {
                      sMaliciousApkDownloadCheck,
                      sMigrateManagementToWebUIOnMobile,
                      sMostVisitedTilesReselect,
@@ -447,9 +447,9 @@ diff --git a/components/content_relationship_verification/android/java/src/org/c
 diff --git a/components/language/core/common/language_experiments.cc b/components/language/core/common/language_experiments.cc
 --- a/components/language/core/common/language_experiments.cc
 +++ b/components/language/core/common/language_experiments.cc
-@@ -17,4 +17,5 @@ BASE_FEATURE(kDisableGeoLanguageModel, base::FEATURE_ENABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kGmsCoreUlp, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -30,4 +30,5 @@ BASE_FEATURE_PARAM(int,
+                    /*name=*/"MaxAcceptLanguage",
+                    /*default_value=*/10);
  
 +SET_CROMITE_FEATURE_DISABLED(kCctAutoTranslate);
  }  // namespace language

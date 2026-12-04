@@ -60,7 +60,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java b/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
 --- a/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
 +++ b/android_webview/java/src/org/chromium/android_webview/common/ProductionSupportedFlagList.java
-@@ -1229,6 +1229,9 @@ public final class ProductionSupportedFlagList {
+@@ -1220,6 +1220,9 @@ public final class ProductionSupportedFlagList {
                  "Hides user preference on the system keyboard by setting the standard "
                   + "eng layout and removing the layout information from the "
                   + "javascript keyboard events."),
@@ -96,7 +96,7 @@ diff --git a/chrome/android/java/res/xml/developer_preferences.xml b/chrome/andr
 diff --git a/chrome/browser/component_updater/registration.cc b/chrome/browser/component_updater/registration.cc
 --- a/chrome/browser/component_updater/registration.cc
 +++ b/chrome/browser/component_updater/registration.cc
-@@ -110,6 +110,11 @@
+@@ -106,6 +106,11 @@
  #include "chrome/browser/component_updater/file_type_policies_component_installer.h"
  #endif
  
@@ -194,7 +194,7 @@ new file mode 100644
 diff --git a/chrome/browser/ui/prefs/prefs_tab_helper.cc b/chrome/browser/ui/prefs/prefs_tab_helper.cc
 --- a/chrome/browser/ui/prefs/prefs_tab_helper.cc
 +++ b/chrome/browser/ui/prefs/prefs_tab_helper.cc
-@@ -67,8 +67,7 @@
+@@ -69,8 +69,7 @@
  #include <windows.h>
  #endif
  
@@ -204,7 +204,7 @@ diff --git a/chrome/browser/ui/prefs/prefs_tab_helper.cc b/chrome/browser/ui/pre
  // If a font name in prefs default values starts with a comma, consider it's a
  // comma-separated font list and resolve it to the first available font.
  #define PREFS_FONT_LIST 1
-@@ -471,9 +470,9 @@ void PrefsTabHelper::RegisterProfilePrefs(
+@@ -490,9 +489,9 @@ void PrefsTabHelper::RegisterProfilePrefs(
          value = gfx::FontList::FirstAvailableOrFirst(value);
        }
  #else   // !PREFS_FONT_LIST
@@ -215,8 +215,8 @@ diff --git a/chrome/browser/ui/prefs/prefs_tab_helper.cc b/chrome/browser/ui/pre
 +      //     << "This platform doesn't support default font lists. "
 +      //     << pref.pref_name << "=" << value;
  #endif  // PREFS_FONT_LIST
-       registry->RegisterStringPref(pref.pref_name, value);
-       fonts_with_defaults.insert(pref.pref_name);
+       registry->RegisterStringPref(pref.pref_name, std::move(value));
+       fonts_with_defaults.push_back(pref.pref_name);
 diff --git a/chrome/renderer/BUILD.gn b/chrome/renderer/BUILD.gn
 --- a/chrome/renderer/BUILD.gn
 +++ b/chrome/renderer/BUILD.gn
@@ -246,7 +246,7 @@ diff --git a/components/component_updater/component_updater_paths.h b/components
 diff --git a/components/component_updater/installer_policies/BUILD.gn b/components/component_updater/installer_policies/BUILD.gn
 --- a/components/component_updater/installer_policies/BUILD.gn
 +++ b/components/component_updater/installer_policies/BUILD.gn
-@@ -32,6 +32,13 @@ static_library("installer_policies_no_content_deps") {
+@@ -30,6 +30,13 @@ static_library("installer_policies_no_content_deps") {
      "trust_token_key_commitments_component_installer_policy.h",
    ]
  
@@ -260,7 +260,7 @@ diff --git a/components/component_updater/installer_policies/BUILD.gn b/componen
    deps = [
      "//base",
      "//components/actor/core",
-@@ -99,6 +106,13 @@ source_set("unit_tests") {
+@@ -92,6 +99,13 @@ source_set("unit_tests") {
      "trust_token_key_commitments_component_installer_policy_unittest.cc",
    ]
  
@@ -820,7 +820,7 @@ diff --git a/components/services/font/public/mojom/font_service.mojom b/componen
 diff --git a/content/browser/BUILD.gn b/content/browser/BUILD.gn
 --- a/content/browser/BUILD.gn
 +++ b/content/browser/BUILD.gn
-@@ -2484,6 +2484,17 @@ source_set("browser") {
+@@ -2487,6 +2487,17 @@ source_set("browser") {
      ]
    }
  
@@ -838,7 +838,7 @@ diff --git a/content/browser/BUILD.gn b/content/browser/BUILD.gn
    if (is_linux || is_chromeos) {
      sources -=
          [ "file_system_access/file_path_watcher/file_path_watcher_stub.cc" ]
-@@ -2530,6 +2541,13 @@ source_set("browser") {
+@@ -2531,6 +2542,13 @@ source_set("browser") {
      deps += [ "//components/services/font_data:lib" ]
    }
  
@@ -1065,7 +1065,7 @@ new file mode 100644
 diff --git a/skia/BUILD.gn b/skia/BUILD.gn
 --- a/skia/BUILD.gn
 +++ b/skia/BUILD.gn
-@@ -464,6 +464,18 @@ component("skia") {
+@@ -467,6 +467,18 @@ component("skia") {
      sources += skia_ports_fci_sources
    }
  
@@ -1209,15 +1209,15 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
  #include "include/private/SkFixed.h"
  #include "include/private/SkTArray.h"
  #include "include/private/SkTDArray.h"
-@@ -27,6 +28,7 @@
- #include "src/core/SkTypefaceCache.h"
+@@ -28,6 +29,7 @@
+ #include "src/partition_alloc/raw_ptr.h"
  #include "src/ports/SkFontMgr_android_parser.h"
  #include "src/ports/SkTypeface_proxy.h"
 +#include "src/ports/SkFontScanner_FreeType_priv.h"
  
  #include <algorithm>
  #include <array>
-@@ -38,7 +40,95 @@ class SkData;
+@@ -39,7 +41,95 @@ class SkData;
  
  namespace {
  
@@ -1314,7 +1314,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
  
  class SkTypeface_AndroidSystem : public SkTypeface_proxy {
  public:
-@@ -113,7 +203,8 @@ using StreamForPathCache = skia_private::THashMap<SkString, std::unique_ptr<SkSt
+@@ -114,7 +204,8 @@ using StreamForPathCache = skia_private::THashMap<SkString, std::unique_ptr<SkSt
  class SkFontStyleSet_Android : public SkFontStyleSet {
  public:
      explicit SkFontStyleSet_Android(const FontFamily& family, const SkFontScanner* scanner,
@@ -1324,7 +1324,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
          const SkString* cannonicalFamilyName = nullptr;
          if (!family.fNames.empty()) {
              cannonicalFamilyName = &family.fNames[0];
-@@ -122,38 +213,60 @@ public:
+@@ -123,38 +214,60 @@ public:
  
          // TODO? make this lazy
          for (int i = 0; i < family.fFonts.size(); ++i) {
@@ -1408,7 +1408,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
              }
  
              uint32_t variant = family.fVariant;
-@@ -164,13 +277,25 @@ public:
+@@ -165,13 +278,25 @@ public:
              // The first specified family name overrides the family name found in the font.
              // TODO: SkTypeface_AndroidSystem::onCreateFamilyNameIterator should return
              // all of the specified family names in addition to the names found in the font.
@@ -1440,7 +1440,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
              int weight = fontFile.fWeight != 0 ? fontFile.fWeight : fontStyle.weight();
              SkFontStyle::Slant slant = fontStyle.slant();
              switch (fontFile.fStyle) {
-@@ -181,6 +306,19 @@ public:
+@@ -182,6 +307,19 @@ public:
              }
              fontStyle = SkFontStyle(weight, fontStyle.width(), slant);
  
@@ -1460,7 +1460,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
              fStyles.push_back(
                  SkTypeface_AndroidSystem::Make(proxy,
                                                 fontStyle, proxy->isFixedPitch(),
-@@ -209,15 +347,18 @@ public:
+@@ -210,15 +348,18 @@ public:
          return fStyles[index];
      }
  
@@ -1482,7 +1482,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
      SkString fFallbackFor;
  
      friend struct NameToFamily;
-@@ -238,24 +379,26 @@ struct NameToFamily {
+@@ -239,24 +380,26 @@ struct NameToFamily {
  
  class SkFontMgr_Android : public SkFontMgr {
  public:
@@ -1513,7 +1513,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
          }
          this->buildNameToFamilyMap(families, custom ? custom->fIsolated : false);
          this->findDefaultStyleSet();
-@@ -310,33 +453,53 @@ protected:
+@@ -311,33 +454,53 @@ protected:
      }
  
      using Matcher = bool (*)(const SkString& familyName, const NameToFamily&);
@@ -1582,7 +1582,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
              }
          }
          return nullptr;
-@@ -361,9 +524,9 @@ protected:
+@@ -362,9 +525,9 @@ protected:
  
          auto find = [this, &style, &character](const SkString& familyName,
                                                 const SkString& lang,
@@ -1594,7 +1594,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
              if (!familyName.isEmpty()) {
                  matchingTypeface = find_family_style_character(
                      familyName, fNameToFamilyMap, style, elegant, lang, character,
-@@ -411,7 +574,7 @@ protected:
+@@ -412,7 +575,7 @@ protected:
          };
  
  
@@ -1603,7 +1603,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
          // If familyName is empty, don't look through everything twice.
          SkString familyNames[2] = { SkString(familyName), SkString() };
          size_t familyNamesCount = familyNames[0].isEmpty() ? 1 : 2;
-@@ -476,6 +639,7 @@ protected:
+@@ -477,6 +640,7 @@ protected:
  private:
  
      std::unique_ptr<SkFontScanner> fScanner;
@@ -1611,7 +1611,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
  
      TArray<sk_sp<SkFontStyleSet_Android>> fStyleSets;
      sk_sp<SkFontStyleSet> fDefaultStyleSet;
-@@ -497,7 +661,7 @@ private:
+@@ -498,7 +662,7 @@ private:
          }
  
          sk_sp<SkFontStyleSet_Android> newSet =
@@ -1620,7 +1620,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
          if (0 == newSet->count()) {
              return;
          }
-@@ -545,7 +709,11 @@ static constexpr auto gSystemFontUseStrings = std::to_array<const char*>({
+@@ -546,7 +710,11 @@ static constexpr auto gSystemFontUseStrings = std::to_array<const char*>({
  
  }  // namespace
  
@@ -1633,7 +1633,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android.cpp b/third_party/skia
                                         std::unique_ptr<SkFontScanner> scanner) {
      if (custom) {
          SkASSERT(0 <= custom->fSystemFontUse);
-@@ -558,5 +726,5 @@ sk_sp<SkFontMgr> SkFontMgr_New_Android(const SkFontMgr_Android_CustomFonts* cust
+@@ -559,5 +727,5 @@ sk_sp<SkFontMgr> SkFontMgr_New_Android(const SkFontMgr_Android_CustomFonts* cust
                       custom->fFallbackFontsXml);
          }
      }
@@ -3289,7 +3289,7 @@ new file mode 100644
 diff --git a/third_party/skia/src/ports/SkFontMgr_android_ndk.cpp b/third_party/skia/src/ports/SkFontMgr_android_ndk.cpp
 --- a/third_party/skia/src/ports/SkFontMgr_android_ndk.cpp
 +++ b/third_party/skia/src/ports/SkFontMgr_android_ndk.cpp
-@@ -996,7 +996,7 @@ public:
+@@ -1002,7 +1002,7 @@ public:
          }
  
          std::vector<std::unique_ptr<FontFamily>> xmlFamilies;
@@ -3301,7 +3301,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_ndk.cpp b/third_party/
 diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
 --- a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
 +++ b/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
-@@ -714,14 +714,27 @@ static const XML_Memory_Handling_Suite sk_XML_alloc = {
+@@ -717,14 +717,27 @@ static const XML_Memory_Handling_Suite sk_XML_alloc = {
   */
  static int parse_config_file(const char* filename,
                               std::vector<std::unique_ptr<FontFamily>>& families,
@@ -3335,7 +3335,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
          return -1;
      }
  
-@@ -753,8 +766,8 @@ static int parse_config_file(const char* filename,
+@@ -756,8 +769,8 @@ static int parse_config_file(const char* filename,
              SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "could not buffer enough to continue\n");
              return -1;
          }
@@ -3346,7 +3346,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
          XML_Status status = XML_ParseBuffer(parser, len, done);
          if (XML_STATUS_ERROR == status) {
              XML_Error error = XML_GetErrorCode(parser);
-@@ -766,6 +779,23 @@ static int parse_config_file(const char* filename,
+@@ -769,6 +782,23 @@ static int parse_config_file(const char* filename,
              return -1;
          }
      }
@@ -3370,7 +3370,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
      return self.fVersion;
  }
  
-@@ -828,8 +858,10 @@ static void append_fallback_font_families_for_locale(
+@@ -831,8 +861,10 @@ static void append_fallback_font_families_for_locale(
  
  static void append_system_fallback_font_families(
      std::vector<std::unique_ptr<FontFamily>>& fallbackFonts,
@@ -3382,7 +3382,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
      parse_config_file(FALLBACK_FONTS_FILE, fallbackFonts, basePath, true);
      append_fallback_font_families_for_locale(fallbackFonts,
                                               LOCALE_FALLBACK_FONTS_SYSTEM_DIR,
-@@ -838,8 +870,10 @@ static void append_system_fallback_font_families(
+@@ -841,8 +873,10 @@ static void append_system_fallback_font_families(
  
  static void mixin_vendor_fallback_font_families(
          std::vector<std::unique_ptr<FontFamily>>& fallbackFonts,
@@ -3394,7 +3394,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
      std::vector<std::unique_ptr<FontFamily>> vendorFonts;
      parse_config_file(VENDOR_FONTS_FILE, vendorFonts, basePath, true);
      append_fallback_font_families_for_locale(vendorFonts,
-@@ -871,7 +905,8 @@ static void mixin_vendor_fallback_font_families(
+@@ -874,7 +908,8 @@ static void mixin_vendor_fallback_font_families(
  }
  
  void SkFontMgr_Android_Parser::GetSystemFontFamilies(
@@ -3404,7 +3404,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
      static constexpr char kFontFilePrefix[] = "/fonts/";
  
      // Version 21 of the system font configuration does not need any fallback configuration files.
-@@ -882,15 +917,16 @@ void SkFontMgr_Android_Parser::GetSystemFontFamilies(
+@@ -885,15 +920,16 @@ void SkFontMgr_Android_Parser::GetSystemFontFamilies(
          // Product fonts (fonts_customization.xml) leverage <fonts-modification version="21">
          // Therefore, we only attempt to parse them on modern devices (Android Lollipop+).
          // Pre-21 systems fall through to the legacy fallback fonts handling below.
@@ -3424,7 +3424,7 @@ diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_par
      fontFamilies.insert(fontFamilies.end(),
                          std::make_move_iterator(fallbackFonts.begin()),
                          std::make_move_iterator(fallbackFonts.end()));
-@@ -899,15 +935,16 @@ void SkFontMgr_Android_Parser::GetSystemFontFamilies(
+@@ -902,15 +938,16 @@ void SkFontMgr_Android_Parser::GetSystemFontFamilies(
  void SkFontMgr_Android_Parser::GetCustomFontFamilies(
          std::vector<std::unique_ptr<FontFamily>>& fontFamilies,
          const SkString& basePath,

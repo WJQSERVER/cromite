@@ -44,9 +44,9 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 ---
  ...renderer_main_platform_delegate_android.cc | 93 +++++++++++++++++++
  ...xecutable-memory-in-JIT-less-renderers.inc | 27 ++++++
- sandbox/policy/features.cc                    | 37 ++++++++
+ sandbox/policy/features.cc                    | 35 +++++++
  sandbox/policy/features.h                     |  2 +
- 4 files changed, 159 insertions(+)
+ 4 files changed, 157 insertions(+)
  create mode 100644 cromite_flags/chrome/browser/about_flags_cc/Restrict-executable-memory-in-JIT-less-renderers.inc
 
 diff --git a/content/renderer/renderer_main_platform_delegate_android.cc b/content/renderer/renderer_main_platform_delegate_android.cc
@@ -223,7 +223,7 @@ diff --git a/sandbox/policy/features.cc b/sandbox/policy/features.cc
  namespace sandbox::policy::features {
  
  #if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_FUCHSIA)
-@@ -141,6 +147,37 @@ BASE_FEATURE(kRestrictRendererPoliciesInBaseline,
+@@ -143,6 +149,35 @@ BASE_FEATURE(kRestrictRendererPoliciesInBaseline,
  // When enabled, restrict clone to just flags used by fork and pthread_create on
  // android.
  BASE_FEATURE(kRestrictCloneParameters, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -236,16 +236,13 @@ diff --git a/sandbox/policy/features.cc b/sandbox/policy/features.cc
 +// memory or to make memory executable. Takes precedence over
 +// kReportExecMemoryInJitlessRenderers. On by default from Android 17, where
 +// renderers on the primary ABI run without the Java runtime and its writable
-+// JIT code cache. This is CROMITE_FEATURE written out, because the default is
-+// read from the system at startup: every process of the browser computes the
-+// same default, and a state chosen on chrome://flags takes precedence.
-+constinit const base::Feature kNoExecMemoryInJitlessRenderers(
-+    "NoExecMemoryInJitlessRenderers",
-+    base::FEATURE_DISABLED_BY_DEFAULT,
-+    /*is_runtime_mutable=*/false,
-+    base::internal::FeatureMacroHandshake::kSecret,
-+    /*cromite=*/true,
-+    /*is_new_flag=*/true);
++// JIT code cache. This is CROMITE_FEATURE written out (a BASE_FEATURE plus one
++// registration marked as a Cromite flag), because the default is read from the
++// system at startup: every process of the browser computes the same default,
++// and a state chosen on chrome://flags takes precedence.
++BASE_FEATURE(kNoExecMemoryInJitlessRenderers,
++             "NoExecMemoryInJitlessRenderers",
++             base::FEATURE_DISABLED_BY_DEFAULT);
 +#pragma clang diagnostic push
 +#pragma clang diagnostic ignored "-Wglobal-constructors"
 +// android_get_device_api_level() reads a system property, so it works before
@@ -256,7 +253,8 @@ diff --git a/sandbox/policy/features.cc b/sandbox/policy/features.cc
 +        android_get_device_api_level() >=
 +                base::android::android_info::SDK_VERSION_CINNAMON_BUN
 +            ? base::FEATURE_ENABLED_BY_DEFAULT
-+            : base::FEATURE_DISABLED_BY_DEFAULT};
++            : base::FEATURE_DISABLED_BY_DEFAULT,
++        /*is_cromite=*/true};
 +#pragma clang diagnostic pop
  #endif  // BUILDFLAG(IS_ANDROID)
  
@@ -264,7 +262,7 @@ diff --git a/sandbox/policy/features.cc b/sandbox/policy/features.cc
 diff --git a/sandbox/policy/features.h b/sandbox/policy/features.h
 --- a/sandbox/policy/features.h
 +++ b/sandbox/policy/features.h
-@@ -60,6 +60,8 @@ SANDBOX_POLICY_EXPORT BASE_DECLARE_FEATURE(kSeccompFilterGpuSandbox);
+@@ -65,6 +65,8 @@ SANDBOX_POLICY_EXPORT BASE_DECLARE_FEATURE(kSeccompFilterGpuSandbox);
  SANDBOX_POLICY_EXPORT BASE_DECLARE_FEATURE(kUseRendererProcessPolicy);
  SANDBOX_POLICY_EXPORT BASE_DECLARE_FEATURE(kRestrictRendererPoliciesInBaseline);
  SANDBOX_POLICY_EXPORT BASE_DECLARE_FEATURE(kRestrictCloneParameters);

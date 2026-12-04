@@ -34,7 +34,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
 --- a/chrome/android/chrome_java_resources.gni
 +++ b/chrome/android/chrome_java_resources.gni
-@@ -598,6 +598,7 @@ chrome_java_resources = [
+@@ -613,6 +613,7 @@ chrome_java_resources = [
    "java/res/layout/startup_page_item.xml",
    "java/res/layout/status_indicator_container.xml",
    "java/res/layout/suggestions_tile_view_condensed.xml",
@@ -45,7 +45,7 @@ diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_ja
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -1140,6 +1140,7 @@ chrome_java_sources = [
+@@ -1146,6 +1146,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/signin/SigninAndHistorySyncActivityLauncherImpl.java",
    "java/src/org/chromium/chrome/browser/signin/SigninBridge.java",
    "java/src/org/chromium/chrome/browser/signin/SigninFirstRunFragment.java",
@@ -201,7 +201,7 @@ new file mode 100644
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java
-@@ -244,6 +244,9 @@ public class IntentHandler {
+@@ -245,6 +245,9 @@ public class IntentHandler {
      private static final String EXTRA_TAB_LAUNCH_TYPE =
              "org.chromium.chrome.browser.tab_launch_type";
  
@@ -211,7 +211,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.j
      /** A hash code for the URL to verify intent data hasn't been modified. */
      public static final String EXTRA_DATA_HASH_CODE = "org.chromium.chrome.browser.data_hash";
  
-@@ -1726,6 +1729,17 @@ public class IntentHandler {
+@@ -1727,6 +1730,17 @@ public class IntentHandler {
          return (tabContext instanceof Activity activity) ? activity : null;
      }
  
@@ -229,7 +229,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.j
      /**
       * Creates an Intent that will launch a ChromeTabbedActivity on the new tab page. The Intent
       * will be trusted and therefore able to launch Incognito tabs.
-@@ -2016,7 +2030,7 @@ public class IntentHandler {
+@@ -2017,7 +2031,7 @@ public class IntentHandler {
          String headers = getExtraHeadersFromIntent(intent, url);
          headers = maybeAddAdditionalContentHeaders(intent, url, headers);
  
@@ -276,7 +276,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/document/Chrome
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
-@@ -113,6 +113,7 @@ import org.chromium.chrome.browser.ui.cars.DrivingRestrictionsManager;
+@@ -117,6 +117,7 @@ import org.chromium.chrome.browser.ui.cars.DrivingRestrictionsManager;
  import org.chromium.chrome.browser.ui.color.ColorProviderBridgeImpl;
  import org.chromium.chrome.browser.ui.hats.SurveyClientFactory;
  import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityPreferencesManager;
@@ -284,7 +284,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessIni
  import org.chromium.chrome.browser.usb.UsbNotificationManager;
  import org.chromium.chrome.browser.util.AfterStartupTaskUtils;
  import org.chromium.chrome.browser.webapps.ChromeWebApkHost;
-@@ -701,6 +702,7 @@ public class ProcessInitializationHandler {
+@@ -718,6 +719,7 @@ public class ProcessInitializationHandler {
  
          tasks.add(WebApkUninstallTracker::runDeferredTasks);
  
@@ -466,18 +466,18 @@ new file mode 100644
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -515,6 +515,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -518,6 +518,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &kSettingsInTabUrlNav,
      &kSettingsSearchCollapsibleSearchBox,
      &kShareCustomActionsInCCT,
 +    &kSharedIntentUI,
-     &kShortCircuitUnfocusAnimation,
      &kShowTabListAnimations,
      &kSidePanelTopHairlineRefactorAndroid,
+     &kSideUiAllowPause,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -814,6 +814,7 @@ public abstract class ChromeFeatureList {
+@@ -864,6 +864,7 @@ public abstract class ChromeFeatureList {
      public static final String SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX =
              "SettingsSearchCollapsibleSearchBox";
      public static final String SHARE_CUSTOM_ACTIONS_IN_CCT = "ShareCustomActionsInCCT";
@@ -488,7 +488,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -6836,6 +6836,20 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -6949,6 +6949,20 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_SHARING_HUB_SHEET_CLOSED" desc="Accessibility string read when the sharing hub is closed.">
          List of sharing options is closed.
        </message>

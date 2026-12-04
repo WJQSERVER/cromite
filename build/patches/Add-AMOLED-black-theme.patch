@@ -55,7 +55,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../android/java/res/values/styles.xml        |  2 +-
  .../settings/ChromeBaseSettingsFragment.java  |  8 ++
  chrome/browser/ui/android/night_mode/BUILD.gn |  2 +
- .../java/res/xml/theme_preferences.xml        | 12 +++
+ .../java/res/xml/theme_preferences.xml        | 16 +++
  .../settings/ThemeSettingsFragment.java       | 67 +++++++++++++
  .../Add-AMOLED-black-theme.grdp               | 18 ++++
  .../res/color-night/bottom_sheet_bg_color.xml |  2 +-
@@ -64,7 +64,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
  .../browser_ui/styles/ChromeColors.java       | 41 +++++++-
  .../browser_ui/styles/IncognitoColors.java    |  2 +-
  .../android/templates/res/values/themes.xml   | 68 +++++++++++++
- 24 files changed, 427 insertions(+), 15 deletions(-)
+ 24 files changed, 431 insertions(+), 15 deletions(-)
  create mode 100644 chrome/browser/ui/android/strings/cromite_android_chrome_strings_grd/Add-AMOLED-black-theme.grdp
 
 diff --git a/chrome/android/features/tab_ui/public/android/java/src/org/chromium/chrome/browser/tasks/tab_management/TabUiThemeUtil.java b/chrome/android/features/tab_ui/public/android/java/src/org/chromium/chrome/browser/tasks/tab_management/TabUiThemeUtil.java
@@ -164,7 +164,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCo
  
      @Override
      protected void attachBaseContext(Context newBase) {
-@@ -279,6 +294,11 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
+@@ -278,6 +293,11 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
                  NtpThemeStateProvider.getInstance().addObserver(mNtpThemeStateObserver);
              }
          }
@@ -176,7 +176,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCo
      }
  
      @Override
-@@ -601,11 +621,26 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
+@@ -595,11 +615,26 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
          // in org.chromium.chrome.browser.WarmupManager#applyContextOverrides for Custom Tabs
          // UI that's pre-inflated using a themed application context as part of CCT warmup.
          // Note: this should be called before any calls to `Window#getDecorView`.
@@ -205,7 +205,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCo
  
          // TODO(https://crbug.com/392634251): Explore setting elegantTextHeight to 'true' on older
          // OS versions.
-@@ -630,6 +665,66 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
+@@ -624,6 +659,66 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
          }
      }
  
@@ -275,7 +275,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCo
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -393,6 +393,7 @@ import org.chromium.components.bookmarks.BookmarkId;
+@@ -399,6 +399,7 @@ import org.chromium.components.bookmarks.BookmarkId;
  import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
  import org.chromium.components.bookmarks.BookmarkItem;
  import org.chromium.components.browser_ui.share.ShareParams;
@@ -283,7 +283,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
  import org.chromium.components.browser_ui.util.ComposedBrowserControlsVisibilityDelegate;
  import org.chromium.components.browser_ui.util.FirstDrawDetector;
-@@ -6237,6 +6238,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -6369,6 +6370,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              // This overlay is for incognito windowing. Any overlay that attempts to change color
              // roles should be placed before this call in order to not alter incognito coloring.
              applySingleThemeOverlay(R.style.ThemeOverlay_BrowserUI_TabbedMode_Incognito);
@@ -452,7 +452,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
  import org.chromium.components.browser_ui.styles.SemanticColorUtils;
  import org.chromium.components.browser_ui.util.ToolbarUtils;
  import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
-@@ -548,6 +549,9 @@ public class SettingsActivity extends ChromeBaseAppCompatActivity
+@@ -544,6 +545,9 @@ public class SettingsActivity extends ChromeBaseAppCompatActivity
      public void applyThemeOverlays() {
          applySingleThemeOverlay(R.style.ThemeOverlay_Chromium_Settings_Containment);
          super.applyThemeOverlays();
@@ -497,7 +497,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
  import org.chromium.components.browser_ui.styles.SemanticColorUtils;
  import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
  import org.chromium.ui.UiUtils;
-@@ -222,6 +223,12 @@ public class SettingsPageFragmentDelegateImpl
+@@ -218,6 +219,12 @@ public class SettingsPageFragmentDelegateImpl
          // doesn't map directly to its own activity.
          Context themedContext =
                  new ContextThemeWrapper(mActivity, R.style.ThemeOverlay_Chromium_Settings);
@@ -510,7 +510,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
          View settingsView =
                  LayoutInflater.from(themedContext).inflate(R.layout.settings_activity, null);
  
-@@ -240,7 +247,7 @@ public class SettingsPageFragmentDelegateImpl
+@@ -236,7 +243,7 @@ public class SettingsPageFragmentDelegateImpl
          mToolbar = settingsView.findViewById(R.id.action_bar);
  
          // Apply semantic colors to the top-level container and app bar.
@@ -522,7 +522,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/Settin
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SettingsSearchCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SettingsSearchCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SettingsSearchCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SettingsSearchCoordinator.java
-@@ -82,6 +82,7 @@ import org.chromium.components.browser_ui.settings.search.SearchIndexProvider;
+@@ -84,6 +84,7 @@ import org.chromium.components.browser_ui.settings.search.SearchIndexProvider;
  import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
  import org.chromium.components.browser_ui.settings.search.SettingsIndexData.SearchResults;
  import org.chromium.components.browser_ui.site_settings.SiteSettings;
@@ -530,7 +530,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/settings/search
  import org.chromium.components.browser_ui.styles.SemanticColorUtils;
  import org.chromium.components.browser_ui.util.ToolbarUtils;
  import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
-@@ -398,7 +399,11 @@ public class SettingsSearchCoordinator
+@@ -421,7 +422,11 @@ public class SettingsSearchCoordinator
  
          View query = requireViewById(R.id.search_query_container);
          Drawable bg = ContextCompat.getDrawable(mActivity, R.drawable.pill_background);
@@ -658,17 +658,21 @@ diff --git a/chrome/browser/ui/android/night_mode/BUILD.gn b/chrome/browser/ui/a
 diff --git a/chrome/browser/ui/android/night_mode/java/res/xml/theme_preferences.xml b/chrome/browser/ui/android/night_mode/java/res/xml/theme_preferences.xml
 --- a/chrome/browser/ui/android/night_mode/java/res/xml/theme_preferences.xml
 +++ b/chrome/browser/ui/android/night_mode/java/res/xml/theme_preferences.xml
-@@ -8,4 +8,16 @@ found in the LICENSE file.
+@@ -8,4 +8,20 @@ found in the LICENSE file.
  <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
      <org.chromium.chrome.browser.night_mode.settings.RadioButtonGroupThemePreference
          android:key="ui_theme_pref" />
++    <!-- ChromeColors reads both values from the app SharedPreferences; Chrome widgets do not
++         persist unless asked. -->
 +    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
 +        android:key="amoled_black"
++        android:persistent="true"
 +        android:title="@string/amoled_black_title"
 +        android:summary="@string/amoled_black_summary"
 +        android:defaultValue="false" />
 +    <org.chromium.components.browser_ui.settings.ChromeBaseCheckBoxPreference
 +        android:key="amoled_dynamic_colors"
++        android:persistent="true"
 +        android:dependency="amoled_black"
 +        android:title="@string/amoled_dynamic_colors_title"
 +        android:summaryOn="@string/amoled_dynamic_colors_summary_on"

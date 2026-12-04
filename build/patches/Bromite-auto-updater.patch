@@ -79,7 +79,7 @@ diff --git a/build/android/java/templates/BuildConfig.template b/build/android/j
 diff --git a/build/config/android/rules.gni b/build/config/android/rules.gni
 --- a/build/config/android/rules.gni
 +++ b/build/config/android/rules.gni
-@@ -2061,6 +2061,9 @@ if (!is_robolectric && enable_java_templates) {
+@@ -2119,6 +2119,9 @@ if (!is_robolectric && enable_java_templates) {
        sources = [ "//build/android/java/templates/BuildConfig.template" ]
        defines = []
  
@@ -92,7 +92,7 @@ diff --git a/build/config/android/rules.gni b/build/config/android/rules.gni
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -947,6 +947,8 @@ chrome_java_sources = [
+@@ -934,6 +934,8 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/offlinepages/indicator/OfflineIndicatorInProductHelpController.java",
    "java/src/org/chromium/chrome/browser/offlinepages/indicator/OfflineIndicatorMetricsDelegate.java",
    "java/src/org/chromium/chrome/browser/offlinepages/measurements/OfflineMeasurementsBackgroundTask.java",
@@ -181,7 +181,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/about_settings/
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
-@@ -81,6 +81,8 @@ import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
+@@ -83,6 +83,8 @@ import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
  import org.chromium.chrome.browser.notifications.TrampolineActivityTracker;
  import org.chromium.chrome.browser.notifications.channels.ChannelsUpdater;
  import org.chromium.chrome.browser.offlinepages.measurements.OfflineMeasurementsBackgroundTask;
@@ -190,7 +190,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessIni
  import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridge;
  import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridgeFactory;
  import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
-@@ -229,6 +231,7 @@ public class ProcessInitializationHandler {
+@@ -235,6 +237,7 @@ public class ProcessInitializationHandler {
          ChromeCachedFlags.getInstance().setFullListOfFlags();
          setProcessStateSummaryForAnrs();
          ColorProviderBridgeFactory.setInstance(new ColorProviderBridgeImpl());
@@ -538,15 +538,15 @@ new file mode 100644
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1485,6 +1485,7 @@ source_set("core") {
+@@ -1483,6 +1483,7 @@ source_set("core") {
        "commerce/android/price_tracking_utils_android.cc",
        "commerce/android/shopping_service_factory_android.cc",
        "composeplate/android/composeplate_utils.cc",
 +      "endpoint_fetcher/endpoint_fetcher_android.cc",
        "icon_loader_android.cc",
        "incognito/android/incognito_utils_android.cc",
-       "memory_details_android.cc",
-@@ -1504,6 +1505,7 @@ source_set("core") {
+       "incognito/android/incognito_utils_android.h",
+@@ -1503,6 +1504,7 @@ source_set("core") {
        "//chrome/browser/commerce/android:shopping_service_jni",
        "//chrome/browser/composeplate/android:jni_headers",
        "//chrome/browser/dev_ui",
@@ -861,25 +861,25 @@ new file mode 100644
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -451,6 +451,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -456,6 +456,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &kInlinePdfV2,
      &kInlinePdfV2Download,
      &kInlinePdfV2Incognito,
 +    &kInlineUpdateFlow,
-     &kInterruptiveIphCooldownGroup,
      &kKeyboardEscBackNavigation,
-     &kLensOnQuickActionSearchWidget,
+     &kLinkHoverStatusBar,
+     &kLoadAllTabsAtStartup,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -661,6 +661,7 @@ public abstract class ChromeFeatureList {
+@@ -713,6 +713,7 @@ public abstract class ChromeFeatureList {
      public static final String INLINE_PDF_V2 = "InlinePdfV2";
      public static final String INLINE_PDF_V2_DOWNLOAD = "InlinePdfV2Download";
      public static final String INLINE_PDF_V2_INCOGNITO = "InlinePdfV2Incognito";
 +    public static final String INLINE_UPDATE_FLOW = "InlineUpdateFlow";
-     public static final String INTERRUPTIVE_IPH_COOLDOWN_GROUP = "InterruptiveIphCooldownGroup";
      public static final String IN_APP_UPDATE_FLOW = "InAppUpdateFlow";
      public static final String IN_APP_WINDOW_MANAGER_DEPRECATION = "InAppWindowManagerDeprecation";
+     public static final String IPH_BOOKMARK_BAR_VISIBILITY = "IPH_BookmarkBarVisibility";
 diff --git a/chrome/browser/omaha/android/BUILD.gn b/chrome/browser/omaha/android/BUILD.gn
 --- a/chrome/browser/omaha/android/BUILD.gn
 +++ b/chrome/browser/omaha/android/BUILD.gn
@@ -1065,7 +1065,7 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
  
  import org.chromium.base.ApkInfo;
  import org.chromium.base.Callback;
-@@ -175,7 +176,20 @@ public class UpdateMenuItemHelper {
+@@ -177,7 +178,20 @@ public class UpdateMenuItemHelper {
                      Log.e(TAG, "Failed to launch Activity for: %s", updateUrl);
                  }
                  break;
@@ -1086,7 +1086,7 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
              // Intentional fall through.
              default:
                  return;
-@@ -221,7 +235,7 @@ public class UpdateMenuItemHelper {
+@@ -223,7 +237,7 @@ public class UpdateMenuItemHelper {
  
          mMenuUiState = new MenuUiState();
          switch (mStatus.updateState) {
@@ -1095,7 +1095,7 @@ diff --git a/chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/o
                  // The badge is hidden if the update menu item has been clicked until there is an
                  // even newer version of Chrome available.
                  showBadge |=
-@@ -279,6 +293,72 @@ public class UpdateMenuItemHelper {
+@@ -281,6 +295,72 @@ public class UpdateMenuItemHelper {
                  mMenuUiState.itemState.icon = R.drawable.ic_error_24dp_filled;
                  mMenuUiState.itemState.enabled = false;
                  break;
@@ -1599,7 +1599,7 @@ diff --git a/chrome/browser/safety_hub/android/java/src/org/chromium/chrome/brow
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -2406,6 +2406,12 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -2428,6 +2428,12 @@ Your Google account may have other forms of browsing history like searches and a
        <message name="IDS_DEPRECATION_WARNING" desc="Warning about Chrome updates no longer being supported">
          Chrome updates are no longer supported for this version of Android
        </message>
@@ -1612,7 +1612,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
  
        <!-- Account management UI strings. -->
        <message name="IDS_ACCOUNT_MANAGEMENT_TITLE" desc="Header title for the account management screen. [CHAR_LIMIT=32]">
-@@ -4455,7 +4461,10 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -4560,7 +4566,10 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
  
        <!-- Main menu items -->
        <message name="IDS_MENU_UPDATE" desc="Menu item for updating chrome. [CHAR_LIMIT=24]">
@@ -1624,7 +1624,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
        </message>
        <message name="IDS_MENU_UPDATE_SUMMARY_DEFAULT" desc="Summary string for update menu item explaining that a newer version of Chrome is available. [CHAR_LIMIT=30]">
          Newer version is available
-@@ -4479,6 +4488,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+@@ -4584,6 +4593,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
        <message name="IDS_IN_APP_UPDATE_RESTART_ACTION" desc="Action button text on snackbar to restart Chrome and apply the update. [CHAR_LIMIT=15]">
          Restart
        </message>
@@ -1646,7 +1646,7 @@ diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chro
 diff --git a/chrome/browser/ui/lens/lens_overlay_query_controller.cc b/chrome/browser/ui/lens/lens_overlay_query_controller.cc
 --- a/chrome/browser/ui/lens/lens_overlay_query_controller.cc
 +++ b/chrome/browser/ui/lens/lens_overlay_query_controller.cc
-@@ -741,7 +741,7 @@ LensOverlayQueryController::CreateEndpointFetcher(
+@@ -744,7 +744,7 @@ LensOverlayQueryController::CreateEndpointFetcher(
            .SetTimeout(timeout)
            .SetUrl(fetch_url)
            .SetUploadProgressCallback(std::move(upload_progress_callback))
@@ -1658,8 +1658,8 @@ diff --git a/chrome/browser/ui/lens/lens_overlay_query_controller.cc b/chrome/br
 diff --git a/components/browser_actuator/internal/transport/upstream_message_client/upstream_message_client.cc b/components/browser_actuator/internal/transport/upstream_message_client/upstream_message_client.cc
 --- a/components/browser_actuator/internal/transport/upstream_message_client/upstream_message_client.cc
 +++ b/components/browser_actuator/internal/transport/upstream_message_client/upstream_message_client.cc
-@@ -98,7 +98,8 @@ ActuatorUpstreamMessage UpstreamMessageClient::SendUpstreamMessage(
-       .SetConsentLevel(signin::ConsentLevel::kSignin);
+@@ -132,7 +132,8 @@ ActuatorUpstreamMessage UpstreamMessageClient::SendUpstreamMessage(
+       .SetRedirectMode(network::mojom::RedirectMode::kError);
  
    auto fetcher = std::make_unique<endpoint_fetcher::EndpointFetcher>(
 -      url_loader_factory_, identity_manager_, params_builder.Build());
@@ -1671,7 +1671,7 @@ diff --git a/components/browser_actuator/internal/transport/upstream_message_cli
 diff --git a/components/commerce/core/account_checker.cc b/components/commerce/core/account_checker.cc
 --- a/components/commerce/core/account_checker.cc
 +++ b/components/commerce/core/account_checker.cc
-@@ -324,7 +324,7 @@ std::unique_ptr<EndpointFetcher> AccountChecker::CreateEndpointFetcher(
+@@ -308,7 +308,7 @@ std::unique_ptr<EndpointFetcher> AccountChecker::CreateEndpointFetcher(
        .SetTimeout(timeout)
        .SetPostData(post_data);
    return std::make_unique<EndpointFetcher>(
@@ -1695,7 +1695,7 @@ diff --git a/components/commerce/core/subscriptions/subscriptions_server_proxy.c
 diff --git a/components/contextual_search/internal/composebox_query_controller.cc b/components/contextual_search/internal/composebox_query_controller.cc
 --- a/components/contextual_search/internal/composebox_query_controller.cc
 +++ b/components/contextual_search/internal/composebox_query_controller.cc
-@@ -1640,7 +1640,7 @@ ComposeboxQueryController::CreateEndpointFetcher(
+@@ -1651,7 +1651,7 @@ ComposeboxQueryController::CreateEndpointFetcher(
            .SetTimeout(timeout)
            .SetUploadProgressCallback(std::move(upload_progress_callback))
            .SetUrl(fetch_url)
@@ -1719,7 +1719,7 @@ diff --git a/components/data_sharing/internal/data_sharing_network_loader_impl.c
 diff --git a/components/data_sharing/internal/preview_server_proxy.cc b/components/data_sharing/internal/preview_server_proxy.cc
 --- a/components/data_sharing/internal/preview_server_proxy.cc
 +++ b/components/data_sharing/internal/preview_server_proxy.cc
-@@ -336,7 +336,7 @@ std::unique_ptr<EndpointFetcher> PreviewServerProxy::CreateEndpointFetcher(
+@@ -337,7 +337,7 @@ std::unique_ptr<EndpointFetcher> PreviewServerProxy::CreateEndpointFetcher(
            .SetContentType(kContentType)
            .SetTimeout(kTimeout)
            .SetUrl(url)
@@ -1812,24 +1812,27 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.cc b/components/endpoi
  EndpointFetcher::~EndpointFetcher() = default;
  
  void EndpointFetcher::Fetch(EndpointFetcherCallback endpoint_fetcher_callback) {
-@@ -212,13 +248,10 @@ void EndpointFetcher::PerformHttpRequest(
+@@ -212,16 +248,13 @@ void EndpointFetcher::PerformHttpRequest(
    auto resource_request = std::make_unique<network::ResourceRequest>();
    resource_request->method = GetHttpMethodString(request_params_.http_method());
    resource_request->url = request_params_.url();
 -  resource_request->credentials_mode = GetCredentialsMode();
--
++  resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+   if (request_params_.redirect_mode.has_value()) {
+     resource_request->redirect_mode = *request_params_.redirect_mode;
+   }
+ 
 -  if (GetSetSiteForCookies()) {
 -    resource_request->site_for_cookies =
 -        net::SiteForCookies::FromUrl(request_params_.url());
 -  }
-+  resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
- 
+-
 +  resource_request->load_flags = net::LOAD_BYPASS_CACHE | net::LOAD_DISABLE_CACHE
 +                                  | net::LOAD_DO_NOT_SAVE_COOKIES;
    // Add Content-Type header if post data is present.
    bool has_body_content = (request_params_.http_method() == HttpMethod::kPost ||
                             request_params_.http_method() == HttpMethod::kPut) &&
-@@ -259,8 +292,23 @@ void EndpointFetcher::PerformHttpRequest(
+@@ -262,8 +295,23 @@ void EndpointFetcher::PerformHttpRequest(
        break;
    }
  
@@ -1853,7 +1856,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.cc b/components/endpoi
  
    if (has_body_content) {
      simple_url_loader_->AttachStringForUpload(
-@@ -273,9 +321,18 @@ void EndpointFetcher::PerformHttpRequest(
+@@ -276,9 +324,18 @@ void EndpointFetcher::PerformHttpRequest(
  
    simple_url_loader_->SetRetryOptions(GetMaxRetries(),
                                        network::SimpleURLLoader::RETRY_ON_5XX);
@@ -1875,7 +1878,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.cc b/components/endpoi
    network::SimpleURLLoader::BodyAsStringCallback body_as_string_callback =
        base::BindOnce(&EndpointFetcher::OnResponseFetched,
                       weak_ptr_factory_.GetWeakPtr(),
-@@ -335,21 +392,6 @@ void EndpointFetcher::OnResponseFetched(
+@@ -336,21 +393,6 @@ void EndpointFetcher::OnResponseFetched(
    std::move(endpoint_fetcher_callback).Run(std::move(response));
  }
  
@@ -1897,7 +1900,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.cc b/components/endpoi
  int EndpointFetcher::GetMaxRetries() const {
    return request_params_.max_retries.value_or(kNumRetries);
  }
-@@ -367,4 +409,39 @@ std::string EndpointFetcher::GetUrlForTesting() {
+@@ -368,4 +410,39 @@ std::string EndpointFetcher::GetUrlForTesting() {
    return request_params_.url().spec();
  }
  
@@ -1967,7 +1970,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.h b/components/endpoin
    int http_status_code{-1};
    std::optional<FetchErrorType> error_type;
    scoped_refptr<net::HttpResponseHeaders> headers;
-@@ -305,7 +311,16 @@ class EndpointFetcher {
+@@ -311,7 +317,16 @@ class EndpointFetcher {
    EndpointFetcher(
        const scoped_refptr<network::SharedURLLoaderFactory>& url_loader_factory,
        signin::IdentityManager* identity_manager,
@@ -1985,7 +1988,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.h b/components/endpoin
  
    EndpointFetcher(const EndpointFetcher& endpoint_fetcher) = delete;
    EndpointFetcher& operator=(const EndpointFetcher& endpoint_fetcher) = delete;
-@@ -338,11 +353,17 @@ class EndpointFetcher {
+@@ -344,11 +359,17 @@ class EndpointFetcher {
  
    void OnResponseFetched(EndpointFetcherCallback callback,
                           std::optional<std::string> response_body);
@@ -2003,7 +2006,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.h b/components/endpoin
  
    // Members set in constructor
    const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-@@ -353,6 +374,8 @@ class EndpointFetcher {
+@@ -359,6 +380,8 @@ class EndpointFetcher {
    // SingleClientSharedTabGroupVersioningSyncTest.ShouldShowVersioningMessagesAfterRestart/kSyncTransportOnly
    const raw_ptr<signin::IdentityManager, DanglingUntriaged> identity_manager_;
  
@@ -2012,7 +2015,7 @@ diff --git a/components/endpoint_fetcher/endpoint_fetcher.h b/components/endpoin
    // The complete definition of the specific network request to be performed.
    // Contains authentication details and response handling preferences.
    const RequestParams request_params_;
-@@ -362,6 +385,9 @@ class EndpointFetcher {
+@@ -368,6 +391,9 @@ class EndpointFetcher {
        access_token_fetcher_;
    std::unique_ptr<network::SimpleURLLoader> simple_url_loader_;
  
@@ -2037,7 +2040,7 @@ diff --git a/components/manta/base_provider.cc b/components/manta/base_provider.
 @@ -158,7 +158,7 @@ std::unique_ptr<EndpointFetcher> BaseProvider::CreateEndpointFetcherForDemoMode(
            .SetTimeout(timeout)
            .SetPostData(post_data)
-           .SetChannel(version_info::Channel::STABLE)
+           .SetChannel(provider_params_.chrome_channel)
 -          .Build());
 +          .Build(), annotation_tag);
  }

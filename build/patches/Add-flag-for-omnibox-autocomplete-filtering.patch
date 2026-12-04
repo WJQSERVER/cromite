@@ -26,7 +26,7 @@ diff --git a/components/omnibox/browser/autocomplete_controller.cc b/components/
  #include "base/feature_list.h"
  #include "base/format_macros.h"
  #include "base/functional/bind.h"
-@@ -555,6 +556,24 @@ AutocompleteController::AutocompleteController(
+@@ -553,6 +554,24 @@ AutocompleteController::AutocompleteController(
            provider_client_->GetOmniboxTriggeredFeatureService()),
        steady_state_omnibox_position_(OEP::UNKNOWN_POSITION),
        config_(config) {

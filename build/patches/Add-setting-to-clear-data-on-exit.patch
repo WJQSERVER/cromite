@@ -55,7 +55,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -326,6 +326,7 @@ chrome_java_sources = [
+@@ -328,6 +328,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/browsing_data/ClearBrowsingDataExpandablePreferenceCategory.java",
    "java/src/org/chromium/chrome/browser/browsing_data/ClearBrowsingDataFetcher.java",
    "java/src/org/chromium/chrome/browser/browsing_data/ClearBrowsingDataFragment.java",
@@ -81,7 +81,7 @@ diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/androi
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -242,6 +242,7 @@ import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFa
+@@ -245,6 +245,7 @@ import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFa
  import org.chromium.chrome.browser.profiles.OtrProfileId;
  import org.chromium.chrome.browser.profiles.Profile;
  import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -89,7 +89,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  import org.chromium.chrome.browser.profiles.ProfileProvider;
  import org.chromium.chrome.browser.quick_delete.QuickDeleteController;
  import org.chromium.chrome.browser.quick_delete.QuickDeleteControllerProvider;
-@@ -2596,7 +2597,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2622,7 +2623,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              }
              if (!hadCipherData) {
                  hadCipherData =
@@ -332,7 +332,7 @@ diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -121,6 +121,7 @@
+@@ -122,6 +122,7 @@
  #include "components/enterprise/network_header_injection/core/features.h"
  #include "components/error_page/common/error_page_switches.h"
  #include "components/facilitated_payments/core/features/features.h"
@@ -408,7 +408,7 @@ diff --git a/chrome/browser/android/browsing_data/browsing_data_bridge.cc b/chro
 diff --git a/chrome/browser/android/browsing_data/browsing_data_counter_bridge.cc b/chrome/browser/android/browsing_data/browsing_data_counter_bridge.cc
 --- a/chrome/browser/android/browsing_data/browsing_data_counter_bridge.cc
 +++ b/chrome/browser/android/browsing_data/browsing_data_counter_bridge.cc
-@@ -35,7 +35,7 @@ BrowsingDataCounterBridge::BrowsingDataCounterBridge(
+@@ -36,7 +36,7 @@ BrowsingDataCounterBridge::BrowsingDataCounterBridge(
  
    std::string pref;
    if (!browsing_data::GetDeletionPreferenceFromDataType(
@@ -599,7 +599,7 @@ diff --git a/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.
  uint64_t GetOriginTypeMask(const base::ListValue& data_types) {
    uint64_t result = 0;
    for (const auto& data_type : data_types) {
-@@ -329,8 +384,25 @@ void ChromeBrowsingDataLifetimeManager::Shutdown() {
+@@ -331,8 +386,25 @@ void ChromeBrowsingDataLifetimeManager::Shutdown() {
  
  void ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(
      bool keep_browser_alive) {
@@ -627,7 +627,7 @@ diff --git a/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.
  
    if (!data_types.empty() &&
        IsConditionSatisfiedForBrowsingDataRemoval(GetSyncTypesForPolicyPref(
-@@ -344,18 +416,88 @@ void ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(
+@@ -346,18 +418,88 @@ void ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(
      if (browser_shutdown::HasShutdownStarted())
        CHECK(keep_browser_alive, base::NotFatalUntil::M161);
  #endif
@@ -717,7 +717,7 @@ diff --git a/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.
  void ChromeBrowsingDataLifetimeManager::UpdateScheduledRemovalSettings() {
    weak_ptr_factory_.InvalidateWeakPtrs();
    scheduled_removals_settings_ =
-@@ -439,6 +581,7 @@ void ChromeBrowsingDataLifetimeManager::StartScheduledBrowsingDataRemoval() {
+@@ -441,6 +583,7 @@ void ChromeBrowsingDataLifetimeManager::StartScheduledBrowsingDataRemoval() {
  bool ChromeBrowsingDataLifetimeManager::
      IsConditionSatisfiedForBrowsingDataRemoval(
          const syncer::UserSelectableTypeSet sync_types) {
@@ -822,7 +822,7 @@ diff --git a/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.
        profile_->GetSSLHostStateDelegate()->Clear(
            filter_builder->MatchesAllOriginsAndDomains()
                ? base::RepeatingCallback<bool(const std::string&)>()
-@@ -1352,6 +1361,8 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
+@@ -1357,6 +1366,8 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
  
      if (should_clear_zero_suggest_and_session_token && template_url_service)
        template_url_service->ClearSessionToken();
@@ -842,7 +842,7 @@ diff --git a/chrome/browser/chrome_content_browser_client_navigation_throttles.c
  #include "chrome/browser/contextual_tasks/contextual_tasks_navigation_throttle.h"
  #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
  #include "chrome/browser/custom_handlers/chrome_protocol_handler_navigation_throttle.h"
-@@ -300,6 +301,10 @@ void CreateAndAddChromeThrottlesForNavigation(
+@@ -309,6 +310,10 @@ void CreateAndAddChromeThrottlesForNavigation(
  #endif  // BUILDFLAG(IS_ANDROID)
    }
  
@@ -901,7 +901,7 @@ diff --git a/chrome/browser/profiles/android/profile_manager_utils.cc b/chrome/b
 diff --git a/chrome/browser/profiles/profile_manager.cc b/chrome/browser/profiles/profile_manager.cc
 --- a/chrome/browser/profiles/profile_manager.cc
 +++ b/chrome/browser/profiles/profile_manager.cc
-@@ -1539,6 +1539,22 @@ void ProfileManager::DoFinalInit(ProfileInfo* profile_info,
+@@ -1541,6 +1541,22 @@ void ProfileManager::DoFinalInit(ProfileInfo* profile_info,
    // here, and nowhere else.
    profile_info->MarkProfileAsCreated(profile);
  
@@ -924,7 +924,7 @@ diff --git a/chrome/browser/profiles/profile_manager.cc b/chrome/browser/profile
    for (auto& observer : observers_)
      observer.OnProfileAdded(profile);
  
-@@ -1549,7 +1565,6 @@ void ProfileManager::DoFinalInit(ProfileInfo* profile_info,
+@@ -1551,7 +1567,6 @@ void ProfileManager::DoFinalInit(ProfileInfo* profile_info,
            switches::kEnableCaretBrowsing)) {
      profile->GetPrefs()->SetBoolean(prefs::kCaretBrowsingEnabled, true);
    }
@@ -932,7 +932,7 @@ diff --git a/chrome/browser/profiles/profile_manager.cc b/chrome/browser/profile
  
    // Delete browsing data specified by the ClearBrowsingDataOnExitList policy
    // if they were not properly deleted on the last browser shutdown.
-@@ -1565,6 +1580,24 @@ void ProfileManager::DoFinalInit(ProfileInfo* profile_info,
+@@ -1567,6 +1582,24 @@ void ProfileManager::DoFinalInit(ProfileInfo* profile_info,
            /*keep_browser_alive=*/false);
      }
    }
@@ -957,7 +957,7 @@ diff --git a/chrome/browser/profiles/profile_manager.cc b/chrome/browser/profile
  }
  
  void ProfileManager::DoFinalInitForServices(Profile* profile,
-@@ -2315,9 +2348,9 @@ void ProfileManager::OnBrowserClosed(BrowserWindowInterface* browser) {
+@@ -2314,9 +2347,9 @@ void ProfileManager::OnBrowserClosed(BrowserWindowInterface* browser) {
    // Do nothing if the closed window is not the last window of the same profile.
    bool has_other_window = false;
    ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
@@ -972,7 +972,7 @@ diff --git a/chrome/browser/profiles/profile_manager.cc b/chrome/browser/profile
 diff --git a/chrome/browser/profiles/profile_manager.h b/chrome/browser/profiles/profile_manager.h
 --- a/chrome/browser/profiles/profile_manager.h
 +++ b/chrome/browser/profiles/profile_manager.h
-@@ -261,6 +261,8 @@ class ProfileManager : public Profile::Delegate {
+@@ -264,6 +264,8 @@ class ProfileManager : public Profile::Delegate {
    //   profiles.
    std::vector<Profile*> GetLoadedProfiles() const;
  
@@ -981,7 +981,7 @@ diff --git a/chrome/browser/profiles/profile_manager.h b/chrome/browser/profiles
    // If a profile with the given path is currently managed by this object and
    // fully initialized, return a pointer to the corresponding Profile object;
    // otherwise return null.
-@@ -690,6 +692,10 @@ class ProfileManager : public Profile::Delegate {
+@@ -692,6 +694,10 @@ class ProfileManager : public Profile::Delegate {
    // Controls whether to initialize some services. Only disabled for testing.
    bool do_final_services_init_ = true;
  
@@ -995,7 +995,7 @@ diff --git a/chrome/browser/profiles/profile_manager.h b/chrome/browser/profiles
 diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
 --- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
 +++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
-@@ -1554,6 +1554,9 @@ Your Google account may have other forms of browsing history like searches and a
+@@ -1570,6 +1570,9 @@ Your Google account may have other forms of browsing history like searches and a
        <message name="IDS_ANDROID_APP_HISTORY_OPEN_FULL_OTHER_FORMS" desc="The informational message at the top of the history page letting users know that app-specific history may be missing some entries, followed by the info on the other forms of browing history.">
          Some of your history might not show up here. To see all your Chrome history, open full Chrome history. Also, your Google Account may have other forms of browsing history at <ph name="BEGIN_LINK">&lt;link&gt;</ph>myactivity.google.com<ph name="END_LINK">&lt;/link&gt;</ph>.
        </message>
@@ -1022,7 +1022,7 @@ new file mode 100644
 diff --git a/components/browsing_data/content/browsing_data_helper.cc b/components/browsing_data/content/browsing_data_helper.cc
 --- a/components/browsing_data/content/browsing_data_helper.cc
 +++ b/components/browsing_data/content/browsing_data_helper.cc
-@@ -44,8 +44,13 @@ bool WebsiteSettingsFilterAdapter(
+@@ -45,8 +45,13 @@ bool WebsiteSettingsFilterAdapter(
    // `example.com`).
    GURL url = primary_pattern.ToRepresentativeUrl();
  
@@ -1127,7 +1127,7 @@ diff --git a/components/browsing_data/core/browsing_data_utils.cc b/components/b
  
  #include <optional>
  #include <string>
-@@ -379,8 +380,41 @@ const char* GetTimePeriodPreferenceName() {
+@@ -367,8 +368,41 @@ const char* GetTimePeriodPreferenceName() {
    return prefs::kDeleteTimePeriod;
  }
  
@@ -1220,8 +1220,8 @@ new file mode 100644
 diff --git a/components/browsing_data/core/pref_names.cc b/components/browsing_data/core/pref_names.cc
 --- a/components/browsing_data/core/pref_names.cc
 +++ b/components/browsing_data/core/pref_names.cc
-@@ -31,6 +31,23 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
-   registry->RegisterBooleanPref(kDeleteFormData, false);
+@@ -32,6 +32,23 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(kDeleteSiteSettings, false);
    registry->RegisterIntegerPref(kClearBrowsingDataHistoryNoticeShownTimes, 0);
  
 +  registry->RegisterBooleanPref(
@@ -1319,7 +1319,7 @@ diff --git a/components/favicon/core/favicon_database.h b/components/favicon/cor
 diff --git a/components/search_engines/template_url_service.cc b/components/search_engines/template_url_service.cc
 --- a/components/search_engines/template_url_service.cc
 +++ b/components/search_engines/template_url_service.cc
-@@ -996,6 +996,7 @@ void TemplateURLService::RemoveAutoGeneratedForUrlsBetween(
+@@ -991,6 +991,7 @@ void TemplateURLService::RemoveAutoGeneratedForUrlsBetween(
      if (turl->date_created() >= created_after &&
          (created_before.is_null() || turl->date_created() < created_before) &&
          turl->safe_for_autoreplace() && turl->prepopulate_id() == 0 &&

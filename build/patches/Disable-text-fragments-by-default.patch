@@ -22,7 +22,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/chrome/browser/ui/prefs/prefs_tab_helper.cc b/chrome/browser/ui/prefs/prefs_tab_helper.cc
 --- a/chrome/browser/ui/prefs/prefs_tab_helper.cc
 +++ b/chrome/browser/ui/prefs/prefs_tab_helper.cc
-@@ -409,7 +409,7 @@ void PrefsTabHelper::RegisterProfilePrefs(
+@@ -422,7 +422,7 @@ void PrefsTabHelper::RegisterProfilePrefs(
        prefs::kEnableReferrers,
        !base::FeatureList::IsEnabled(features::kNoReferrers));
    registry->RegisterBooleanPref(prefs::kEnableEncryptedMedia, true);
@@ -39,9 +39,9 @@ diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.
            {wf::EnableTouchDragAndContextMenu,
             features::kTouchDragAndContextMenu},
 +          {wf::EnableTextFragmentIdentifiers, blink::features::kTextFragmentAnchor},
-           {wf::EnableWebAuthenticationAmbient, device::kWebAuthnAmbientSignin},
-           {wf::EnableWebAuthenticationCrossDeviceFallbackUrl,
-            device::kWebAuthnCrossDeviceFallbackUrl},
+           // LINT.IfChange(WebAuthenticationAmbient)
+           {wf::EnableWebAuthenticationAmbient, device::kWebAuthnAmbientSignin,
+            kSetOnlyIfOverridden},
 diff --git a/cromite_flags/chrome/browser/about_flags_cc/Disable-text-fragments-by-default.inc b/cromite_flags/chrome/browser/about_flags_cc/Disable-text-fragments-by-default.inc
 new file mode 100644
 --- /dev/null
@@ -73,7 +73,7 @@ new file mode 100644
 diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
 --- a/third_party/blink/renderer/core/dom/document.cc
 +++ b/third_party/blink/renderer/core/dom/document.cc
-@@ -5044,9 +5044,14 @@ void Document::SetURL(const KURL& url) {
+@@ -5092,9 +5092,14 @@ void Document::SetURL(const KURL& url) {
    TRACE_EVENT("blink", "Document::SetURL", perfetto::Flow::FromPointer(this),
                "url", new_url.GetString().Utf8());
  
@@ -94,7 +94,7 @@ diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-@@ -6844,10 +6844,9 @@
+@@ -6953,10 +6953,9 @@
      },
      {
        name: "TextFragmentIdentifiers",

@@ -23,7 +23,7 @@ diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
        cflags += [ "-Wa,--crel,--allow-experimental-crel" ]
      }
    }
-@@ -1618,7 +1618,7 @@ config("clang_revision") {
+@@ -1620,7 +1620,7 @@ config("clang_revision") {
  # e.g. by setting in the the project's .gn file.
  config("clang_warning_suppression") {
    # Some build configs use older versions of clang that don't support WSMs
@@ -32,7 +32,7 @@ diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
      from_build_root =
          rebase_path(clang_warning_suppression_file, root_build_dir)
      inputs = [ clang_warning_suppression_file ]
-@@ -2022,6 +2022,9 @@ config("default_warnings") {
+@@ -2024,6 +2024,9 @@ config("default_warnings") {
          # TODO(crbug.com/495753203): Fix and re-enable.
          "-Wno-unused-but-set-global",
        ]
@@ -42,7 +42,7 @@ diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
      }
  
      cflags_cc += [
-@@ -2081,6 +2084,15 @@ config("default_warnings") {
+@@ -2083,6 +2086,15 @@ config("default_warnings") {
        ldflags += [ "-Wno-version-check" ]
      }
  

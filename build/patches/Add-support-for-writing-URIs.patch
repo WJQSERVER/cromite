@@ -15,7 +15,7 @@ License: GPL-3.0-only - https://spdx.org/licenses/GPL-3.0-only.html
 diff --git a/base/android/content_uri_utils.cc b/base/android/content_uri_utils.cc
 --- a/base/android/content_uri_utils.cc
 +++ b/base/android/content_uri_utils.cc
-@@ -163,6 +163,16 @@ ContentUriOwner ResolveContentUriOwner(const FilePath& content_uri) {
+@@ -184,6 +184,16 @@ ContentUriOwner ResolveContentUriOwner(const FilePath& content_uri) {
        Java_ContentUriUtils_resolveContentUriOwner(env, content_uri.value()));
  }
  
@@ -35,7 +35,7 @@ diff --git a/base/android/content_uri_utils.cc b/base/android/content_uri_utils.
 diff --git a/base/android/content_uri_utils.h b/base/android/content_uri_utils.h
 --- a/base/android/content_uri_utils.h
 +++ b/base/android/content_uri_utils.h
-@@ -46,6 +46,10 @@ int ContentUriGetFd(
+@@ -55,6 +55,10 @@ int ContentUriGetFd(
  void ContentUriClose(
      const base::android::JavaRef<jobject>& java_parcel_file_descriptor);
  
@@ -65,7 +65,7 @@ diff --git a/base/android/java/src/org/chromium/base/ContentUriUtils.java b/base
  import android.text.TextUtils;
  import android.webkit.MimeTypeMap;
  
-@@ -80,6 +82,36 @@ public abstract class ContentUriUtils {
+@@ -128,6 +130,36 @@ public abstract class ContentUriUtils {
          StreamUtil.closeQuietly(parcelFileDescriptor);
      }
  

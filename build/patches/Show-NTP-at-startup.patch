@@ -88,7 +88,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeInactivit
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-@@ -186,6 +186,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
+@@ -190,6 +190,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
  import org.chromium.chrome.browser.incognito.IncognitoWindowNightModeStateProvider;
  import org.chromium.chrome.browser.incognito_window.PreAttachIntentObserver;
  import org.chromium.chrome.browser.init.ActivityProfileProvider;
@@ -96,7 +96,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  import org.chromium.chrome.browser.latency_injection.StartupLatencyInjector;
  import org.chromium.chrome.browser.layouts.LayoutStateProvider;
  import org.chromium.chrome.browser.layouts.LayoutType;
-@@ -3723,6 +3724,18 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -3750,6 +3751,18 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
          mInactivityTrackerSupplier.set(
                  new ChromeInactivityTracker(
                          ChromePreferenceKeys.TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF));
@@ -115,7 +115,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
          TabUsageTracker.initialize(this.getLifecycleDispatcher(), tabModelSelector);
          TabGroupUsageTracker.initialize(
                  this.getLifecycleDispatcher(), tabModelSelector, this::isWarmOnResume);
-@@ -3753,13 +3766,13 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -3787,13 +3800,13 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                          getTabModelSelectorSupplier(),
                          getTabContentManagerSupplier(),
                          SetupListModuleUtils::isSetupListActive);
@@ -131,7 +131,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
          }
  
          SafetyHubMagicStackBuilder safetyHubMagicStackBuilder =
-@@ -3768,7 +3781,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -3802,7 +3815,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                          mTabModelProfileSupplier,
                          mTabModelSelector,
                          getModalDialogManagerSupplier().asNonNull());
@@ -140,7 +140,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
  
          // Fetch and register the appropriate collection of educational tip or setup list modules.
          HomeTipsModulesProvider.registerTipModules(
-@@ -3785,7 +3798,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -3819,7 +3832,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                          () ->
                                  SettingsNavigationFactory.createSettingsNavigation()
                                          .startSettings(this, TabsSettings.class));
@@ -153,7 +153,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedAct
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageCoordinator.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageCoordinator.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageCoordinator.java
-@@ -58,6 +58,7 @@ import org.chromium.chrome.browser.logo.LogoCoordinator;
+@@ -57,6 +57,7 @@ import org.chromium.chrome.browser.logo.LogoCoordinator;
  import org.chromium.chrome.browser.logo.LogoUtils;
  import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
  import org.chromium.chrome.browser.magic_stack.HomeModulesCoordinator;
@@ -161,7 +161,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPageC
  import org.chromium.chrome.browser.magic_stack.ModuleDelegateHost;
  import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
  import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
-@@ -1652,14 +1653,24 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
+@@ -1593,14 +1594,24 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
      private void onTabClicked(int tabId) {
          TabModelUtils.selectTabById(mTabModelSelector, tabId, TabSelectionType.FROM_USER);
  
@@ -231,7 +231,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tasks/ReturnToC
 diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1112,7 +1112,7 @@
+@@ -1120,7 +1120,7 @@
        Open a specific page or set of pages
      </message>
      <message name="IDS_SETTINGS_ON_STARTUP_CONTINUE_AND_OPEN_SPECIFIC" desc="Radio button option to continue where you left off and open a specific set of pages.">
@@ -259,14 +259,14 @@ diff --git a/chrome/browser/educational_tip/java/src/org/chromium/chrome/browser
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -515,6 +515,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -518,6 +518,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &kSettingsInTabDesktop,
      &kSettingsInTabUrlNav,
      &kSettingsSearchCollapsibleSearchBox,
 +    &kShowNtpAtStartupAndroid,
      &kShareCustomActionsInCCT,
      &kSharedIntentUI,
-     &kShortCircuitUnfocusAnimation,
+     &blink::features::kShowAlwaysContextMenuOnLinks,
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/cromite/sShowNtpAtStartupAndroid.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/cromite/sShowNtpAtStartupAndroid.java
 new file mode 100644
 --- /dev/null
@@ -339,7 +339,7 @@ diff --git a/chrome/browser/magic_stack/android/java/src/org/chromium/chrome/bro
 diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
 --- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
 +++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
-@@ -1021,6 +1021,8 @@ public final class ChromePreferenceKeys {
+@@ -1039,6 +1039,8 @@ public final class ChromePreferenceKeys {
  
      public static final String TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF =
              "ChromeTabbedActivity.BackgroundTimeMs";
@@ -351,7 +351,7 @@ diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/bro
 diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java
 --- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java
 +++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/LegacyChromePreferenceKeys.java
-@@ -108,6 +108,7 @@ public class LegacyChromePreferenceKeys {
+@@ -110,6 +110,7 @@ public class LegacyChromePreferenceKeys {
                  ChromePreferenceKeys.SNAPSHOT_DATABASE_REMOVED,
                  ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME,
                  ChromePreferenceKeys.TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF,

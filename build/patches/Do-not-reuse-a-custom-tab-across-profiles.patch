@@ -62,7 +62,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/Base
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabSessionHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabSessionHandler.java
 --- a/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabSessionHandler.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabSessionHandler.java
-@@ -166,9 +166,12 @@ public class CustomTabSessionHandler
+@@ -171,9 +171,12 @@ public class CustomTabSessionHandler
          // This method is used for legacy non-clearTop intent delivery as well as
          // cross-task TWA shortcut intent routing (see
          // LaunchIntentDispatcher#launchCustomTabActivity).

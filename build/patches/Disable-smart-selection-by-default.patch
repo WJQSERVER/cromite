@@ -45,7 +45,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/contextualsearc
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 --- a/chrome/browser/flags/android/chrome_feature_list.cc
 +++ b/chrome/browser/flags/android/chrome_feature_list.cc
-@@ -377,6 +377,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
+@@ -381,6 +381,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
      &kCctTabResumption,
      &kChangeUnfocusedPriority,
      &kChromeNativeUrlOverriding,
@@ -56,10 +56,10 @@ diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browse
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-@@ -491,6 +491,7 @@ public abstract class ChromeFeatureList {
-             "CCTTabSwitcherEnabledForEmbedderExperiment";
-     public static final String CHANGE_UNFOCUSED_PRIORITY = "ChangeUnfocusedPriority";
+@@ -541,6 +541,7 @@ public abstract class ChromeFeatureList {
+     public static final String CHOICE_ENGINE_STATUS_REPORTING = "ChoiceEngineStatusReporting";
      public static final String CHROME_NATIVE_URL_OVERRIDING = "ChromeNativeUrlOverriding";
+     public static final String CHROME_SEARCH_ONLY_CLAY_SCOPE = "ChromeSearchOnlyClayScope";
 +    public static final String CHROME_SMART_SELECTION = "ChromeSmartSelection";
      public static final String CHROME_SURVEY_NEXT_ANDROID = "ChromeSurveyNextAndroid";
      public static final String CLAMP_AUTOMOTIVE_SCALING = "ClampAutomotiveScaling";
@@ -67,7 +67,7 @@ diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/f
 diff --git a/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java b/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java
 --- a/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java
 +++ b/content/public/android/java/src/org/chromium/content/browser/selection/SelectionPopupControllerImpl.java
-@@ -1150,7 +1150,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
+@@ -1231,7 +1231,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
      public boolean canWebSearch(@MenuType int menuType) {
          return hasSelection()
                  && (menuType == MenuType.DROPDOWN || !isFocusedNodeEditable())

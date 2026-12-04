@@ -122,7 +122,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/site_settings/C
      }
  
      @Override
-@@ -333,6 +340,17 @@ public class ChromeSiteSettingsDelegate implements SiteSettingsDelegate {
+@@ -347,6 +354,17 @@ public class ChromeSiteSettingsDelegate implements SiteSettingsDelegate {
          return mPrivacySandboxBridge.getRelatedWebsiteSetOwner(memberOrigin);
      }
  
@@ -143,7 +143,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/site_settings/C
 diff --git a/chrome/browser/content_settings/page_specific_content_settings_delegate.cc b/chrome/browser/content_settings/page_specific_content_settings_delegate.cc
 --- a/chrome/browser/content_settings/page_specific_content_settings_delegate.cc
 +++ b/chrome/browser/content_settings/page_specific_content_settings_delegate.cc
-@@ -220,7 +220,7 @@ namespace {
+@@ -219,7 +219,7 @@ namespace {
  void GetGuestViewDefaultContentSettingRules(
      bool incognito,
      RendererContentSettingRules* rules) {
@@ -1303,7 +1303,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
              if (mCategory.getType() == SiteSettingsCategory.Type.PROTECTED_MEDIA) {
                  getSiteSettingsDelegate()
                          .launchProtectedContentHelpAndFeedbackActivity(getActivity());
-@@ -685,6 +701,11 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -687,6 +703,11 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
      public boolean onPreferenceChange(Preference preference, Object newValue) {
          BrowserContextHandle browserContextHandle = getBrowserContextHandle();
          PrefService prefService = UserPrefs.get(browserContextHandle);
@@ -1315,7 +1315,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
          if (BINARY_RADIO_BUTTON_KEY.equals(preference.getKey())
                  || BINARY_TOGGLE_KEY.equals(preference.getKey())) {
              assert !mCategory.isManaged();
-@@ -855,7 +876,8 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -857,7 +878,8 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
                          ? R.string.website_settings_add_site_description_javascript_optimizer_block
                          : R.string.website_settings_add_site_description_javascript_optimizer_allow;
          }
@@ -1325,7 +1325,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
      }
  
      // OnPreferenceClickListener:
-@@ -973,17 +995,15 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -975,17 +997,15 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
                  break;
          }
  
@@ -1346,7 +1346,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
              String exceptionDialogMessage =
                      exceptionDialogMessageResourceId != 0
                              ? getString(exceptionDialogMessageResourceId)
-@@ -994,7 +1014,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -996,7 +1016,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
                                      getStyledContext(),
                                      ADD_EXCEPTION_KEY,
                                      exceptionDialogMessage,
@@ -1355,7 +1355,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
                                      mCategory,
                                      this));
  
-@@ -1170,8 +1190,16 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -1172,8 +1192,16 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
      private boolean isBlocked() {
          switch (mGlobalToggleLayout) {
              case GlobalToggleLayout.TRI_STATE_TOGGLE:
@@ -1372,7 +1372,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
                  return (triStateToggle.getCheckedSetting() == ContentSetting.BLOCK);
              case GlobalToggleLayout.COOKIE_TOGGLE:
                  CookieSettingsPreference cookieToggle =
-@@ -1329,7 +1357,11 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -1331,7 +1359,11 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
          } else if (resId != -1) {
              infoText.setSummary(resId);
          } else {
@@ -1385,7 +1385,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
          }
  
          // Hide the anti-abuse text preferences, as needed.
-@@ -1365,6 +1397,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -1367,6 +1399,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
          } else {
              screen.removePreference(mLocationTriStatePref);
          }
@@ -1393,7 +1393,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
  
          maybeShowReasonToggleDisabled(screen);
  
-@@ -1533,6 +1566,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -1535,6 +1568,7 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
                  ContentSettingsResources.getTriStateSettingDescriptionIDs(contentType);
          int[] iconIds = ContentSettingsResources.getTriStateSettingIconIDs(contentType);
          triStateToggle.initialize(
@@ -1401,7 +1401,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
                  setting,
                  descriptionIds,
                  iconIds,
-@@ -1837,6 +1871,14 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
+@@ -1839,6 +1873,14 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
              setLocationAccessEnabled.accept(allowButton.isChecked());
          }
  
@@ -1534,15 +1534,15 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
 diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettings.java b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettings.java
 --- a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettings.java
 +++ b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettings.java
-@@ -63,6 +63,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
+@@ -67,6 +67,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
          SettingsUtils.addPreferencesFromResource(this, R.xml.site_settings_preferences);
          mPageTitle.set(getContext().getString(R.string.prefs_site_settings));
  
 +        BromiteCustomContentSettingImpl.configurePreferences(this);
          configurePreferences();
          updatePreferenceStates();
-     }
-@@ -84,7 +85,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
+         setHasOptionsMenu(true);
+@@ -114,7 +115,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
      private void configurePreferences() {
          // Remove unsupported settings categories.
          for (@SiteSettingsCategory.Type int type = 0;
@@ -1551,7 +1551,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
                  type++) {
              if (!getSiteSettingsDelegate().isCategoryVisible(type)) {
                  Preference pref = findPreference(type);
-@@ -101,7 +102,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
+@@ -131,7 +132,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
          @CookieControlsMode
          int cookieControlsMode =
                  UserPrefs.get(browserContextHandle).getInteger(COOKIE_CONTROLS_MODE);
@@ -1560,7 +1560,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
              Preference p = findPreference(prefCategory);
              int contentType = SiteSettingsCategory.contentSettingsType(prefCategory);
              // p can be null if the Preference was removed in configurePreferences.
-@@ -175,20 +176,28 @@ public class SiteSettings extends BaseSiteSettingsFragment
+@@ -205,20 +206,28 @@ public class SiteSettings extends BaseSiteSettingsFragment
              } else if (Type.ZOOM == prefCategory) {
                  // Don't want to set a summary for Zoom because we don't want any message to display
                  // under the Zoom row on site settings.
@@ -1602,7 +1602,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
              }
  
              if (prefCategory != Type.THIRD_PARTY_COOKIES) {
-@@ -272,7 +281,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
+@@ -302,7 +311,7 @@ public class SiteSettings extends BaseSiteSettingsFragment
              Context context, SiteSettingsDelegate delegate, SettingsIndexData indexData) {
          String prefFragment = SiteSettings.class.getName();
  
@@ -1611,7 +1611,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
              if (SiteSettingsCategory.contentSettingsType(prefCategory) < 0) continue;
  
              String key = SiteSettingsCategory.preferenceKey(prefCategory);
-@@ -281,7 +290,8 @@ public class SiteSettings extends BaseSiteSettingsFragment
+@@ -311,7 +320,8 @@ public class SiteSettings extends BaseSiteSettingsFragment
                  continue;
              }
              int titleId = ContentSettingsResources.getTitleForCategory(prefCategory);
@@ -1721,7 +1721,7 @@ diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/c
 diff --git a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettingsDelegate.java b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettingsDelegate.java
 --- a/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettingsDelegate.java
 +++ b/components/browser_ui/site_settings/android/java/src/org/chromium/components/browser_ui/site_settings/SiteSettingsDelegate.java
-@@ -183,6 +183,8 @@ public interface SiteSettingsDelegate {
+@@ -190,6 +190,8 @@ public interface SiteSettingsDelegate {
       */
      @Nullable String getRelatedWebsiteSetOwner(String memberOrigin);
  
@@ -1972,7 +1972,7 @@ diff --git a/components/content_settings/core/browser/content_settings_registry.
  
  namespace content_settings {
  
-@@ -830,6 +831,7 @@ void ContentSettingsRegistry::Init() {
+@@ -819,6 +820,7 @@ void ContentSettingsRegistry::Init() {
             WebsiteSettingsRegistry::DESKTOP,
             ContentSettingsInfo::INHERIT_IN_INCOGNITO,
             PermissionSettingsInfo::EXCEPTIONS_ON_SECURE_AND_INSECURE_ORIGINS);
@@ -2028,7 +2028,7 @@ diff --git a/components/content_settings/core/browser/content_settings_utils.cc 
 diff --git a/components/content_settings/core/browser/website_settings_info.h b/components/content_settings/core/browser/website_settings_info.h
 --- a/components/content_settings/core/browser/website_settings_info.h
 +++ b/components/content_settings/core/browser/website_settings_info.h
-@@ -125,6 +125,32 @@ class WebsiteSettingsInfo {
+@@ -118,6 +118,32 @@ class WebsiteSettingsInfo {
    ScopingType scoping_type() const { return scoping_type_; }
    IncognitoBehavior incognito_behavior() const { return incognito_behavior_; }
  
@@ -2061,7 +2061,7 @@ diff --git a/components/content_settings/core/browser/website_settings_info.h b/
   private:
    const ContentSettingsType type_;
    const std::string name_;
-@@ -137,6 +163,18 @@ class WebsiteSettingsInfo {
+@@ -130,6 +156,18 @@ class WebsiteSettingsInfo {
    const LossyStatus lossy_status_;
    const ScopingType scoping_type_;
    const IncognitoBehavior incognito_behavior_;
@@ -2319,7 +2319,7 @@ diff --git a/components/content_settings/core/common/content_settings_mojom_trai
 diff --git a/components/content_settings/core/common/content_settings_types.mojom b/components/content_settings/core/common/content_settings_types.mojom
 --- a/components/content_settings/core/common/content_settings_types.mojom
 +++ b/components/content_settings/core/common/content_settings_types.mojom
-@@ -480,6 +480,7 @@ enum ContentSettingsType {
+@@ -454,6 +454,7 @@ enum ContentSettingsType {
  
    // Controls the display of the inline cue menu in a website.
    INLINE_CUE_MENU,
@@ -2330,7 +2330,7 @@ diff --git a/components/content_settings/core/common/content_settings_types.mojo
 diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc b/components/content_settings/renderer/content_settings_agent_impl.cc
 --- a/components/content_settings/renderer/content_settings_agent_impl.cc
 +++ b/components/content_settings/renderer/content_settings_agent_impl.cc
-@@ -225,6 +225,80 @@ void ContentSettingsAgentImpl::SendRendererContentSettingRules(
+@@ -227,6 +227,80 @@ void ContentSettingsAgentImpl::SendRendererContentSettingRules(
        std::move(renderer_settings));
  }
  
@@ -2414,7 +2414,7 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.cc
 diff --git a/components/content_settings/renderer/content_settings_agent_impl.h b/components/content_settings/renderer/content_settings_agent_impl.h
 --- a/components/content_settings/renderer/content_settings_agent_impl.h
 +++ b/components/content_settings/renderer/content_settings_agent_impl.h
-@@ -72,6 +72,13 @@ class ContentSettingsAgentImpl
+@@ -73,6 +73,13 @@ class ContentSettingsAgentImpl
    static mojom::ContentSettingsManager::StorageType ConvertToMojoStorageType(
        StorageType storage_type);
  
@@ -2428,7 +2428,7 @@ diff --git a/components/content_settings/renderer/content_settings_agent_impl.h 
    // blink::WebContentSettingsClient:
    void AllowStorageAccess(StorageType storage_type,
                            base::OnceCallback<void(bool)> callback) override;
-@@ -123,6 +130,8 @@ class ContentSettingsAgentImpl
+@@ -124,6 +131,8 @@ class ContentSettingsAgentImpl
    // Resets the `content_blocked_` array.
    void ClearBlockedContentSettings();
  
@@ -2467,7 +2467,7 @@ diff --git a/components/page_info/android/page_info_controller_android.cc b/comp
  #include "components/content_settings/core/common/content_settings.h"
  #include "components/content_settings/core/common/content_settings_types.h"
  #include "components/content_settings/core/common/content_settings_utils.h"
-@@ -247,6 +248,15 @@ void PageInfoControllerAndroid::SetPermissionInfo(
+@@ -246,6 +247,15 @@ void PageInfoControllerAndroid::SetPermissionInfo(
    }
    permissions_to_display.push_back(ContentSettingsType::SENSORS);
  
@@ -2483,7 +2483,7 @@ diff --git a/components/page_info/android/page_info_controller_android.cc b/comp
    std::map<ContentSettingsType, /*allowed*/ bool>
        user_specified_settings_to_display;
  
-@@ -328,6 +338,14 @@ std::optional<PermissionSetting> PageInfoControllerAndroid::GetSettingToDisplay(
+@@ -327,6 +337,14 @@ std::optional<PermissionSetting> PageInfoControllerAndroid::GetSettingToDisplay(
      return permission.setting;
    }
  
@@ -2677,7 +2677,7 @@ diff --git a/third_party/blink/renderer/core/execution_context/execution_context
 diff --git a/third_party/blink/renderer/core/execution_context/execution_context.h b/third_party/blink/renderer/core/execution_context/execution_context.h
 --- a/third_party/blink/renderer/core/execution_context/execution_context.h
 +++ b/third_party/blink/renderer/core/execution_context/execution_context.h
-@@ -45,6 +45,7 @@
+@@ -46,6 +46,7 @@
  #include "third_party/blink/public/mojom/origin_trials/origin_trial_feature.mojom-blink-forward.h"
  #include "third_party/blink/public/mojom/permissions_policy/policy_disposition.mojom-blink-forward.h"
  #include "third_party/blink/public/mojom/v8_cache_options.mojom-blink-forward.h"
@@ -2685,7 +2685,7 @@ diff --git a/third_party/blink/renderer/core/execution_context/execution_context
  #include "third_party/blink/renderer/bindings/core/v8/sanitize_script_errors.h"
  #include "third_party/blink/renderer/core/core_export.h"
  #include "third_party/blink/renderer/core/execution_context/security_context.h"
-@@ -101,6 +102,10 @@ class SecurityOrigin;
+@@ -102,6 +103,10 @@ class SecurityOrigin;
  class ScriptState;
  class ScriptWrappable;
  class TrustedTypePolicyFactory;

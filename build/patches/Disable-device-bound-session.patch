@@ -15,7 +15,7 @@ License: GPL-2.0-or-later - https://spdx.org/licenses/GPL-2.0-or-later.html
 diff --git a/net/BUILD.gn b/net/BUILD.gn
 --- a/net/BUILD.gn
 +++ b/net/BUILD.gn
-@@ -1347,6 +1347,13 @@ component("net") {
+@@ -1351,6 +1351,13 @@ component("net") {
      ]
    }
  
@@ -32,7 +32,7 @@ diff --git a/net/BUILD.gn b/net/BUILD.gn
 diff --git a/net/base/features.cc b/net/base/features.cc
 --- a/net/base/features.cc
 +++ b/net/base/features.cc
-@@ -480,11 +480,7 @@ BASE_FEATURE(kUseNetworkPathMonitorForNetworkChangeNotifier,
+@@ -495,11 +495,7 @@ BASE_FEATURE(kUseNetworkPathMonitorForNetworkChangeNotifier,
  );
  #endif  // BUILDFLAG(IS_APPLE)
  
