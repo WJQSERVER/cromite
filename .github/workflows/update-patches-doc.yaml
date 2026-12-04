@@ -1,0 +1,72 @@
+name: Update patches doc
+
+# Migrated & adapted from uazo/cromite/.github/workflows/update-patches-doc.yaml
+# Changes: repo -> WJQSERVER/cromite; checkout `.` to `cromite`; actions v4;
+#          base 'master'->'main'/'rebase-159'; PR optional (CROMITE_PULLS -> GITHUB_TOKEN).
+
+permissions:
+  contents: read
+  pull-requests: write
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'rebase-159'
+    paths:
+      - 'build/**'
+  workflow_dispatch:
+    inputs:
+      rtag:
+        description: 'WJQSERVER/cromite TAG or COMMIT (empty = current sha)'
+        required: true
+        default: ''
+
+env:
+  RTAG: ${{ github.event.inputs.rtag }}
+
+jobs:
+  update-doc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Resolve RTAG
+        run: |
+          if [ -z "${RTAG}" ]; then echo "RTAG=$GITHUB_SHA" >> $GITHUB_ENV; else echo "RTAG=${RTAG}" >> $GITHUB_ENV; fi
+
+      # Migrated repo: checkout THIS repo
+      - name: Checkout WJQSERVER/cromite
+        uses: actions/checkout@v4
+        with:
+          repository: 'WJQSERVER/cromite'
+          ref: ${{ env.RTAG }}
+          path: 'cromite'
+          fetch-depth: 1
+
+      - name: Generate patches doc
+        run: |
+          set -euxo pipefail
+          export HOME=$GITHUB_WORKSPACE
+          cd ~/cromite
+          # script writes $script/../docs/PATCHES.md from build/patches/*.patch
+          bash ./tools/extract-all-patch-data.sh ./build/patches
+
+      - name: Check differences
+        run: |
+          cd ~/cromite
+          CHANGES=0 && git diff --quiet || CHANGES=1
+          echo "CHANGES=$CHANGES" >> $GITHUB_ENV
+          if [[ CHANGES -eq 1 ]]; then git add docs/*.md || true; fi
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v6
+        if: env.CHANGES == '1'
+        with:
+          token: ${{ secrets.CROMITE_PULLS || secrets.GITHUB_TOKEN }}
+          path: cromite
+          base: ${{ github.ref_name }}
+          add-paths: docs/*.md
+          commit-message: '[AUTO][DOC] Generate patches doc'
+          title: '[AUTO][DOC] Generate patches doc for ${{ github.ref_name }}'
+          delete-branch: true
+          branch-suffix: short-commit-hash

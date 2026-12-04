@@ -1,0 +1,140 @@
+name: 'Prepare Cromite Build Environment'
+description: 'Free disk, add swap, install deps, checkout WJQSERVER/cromite. (Mimics vpday/ungoogled-chromium-windows prepare.)'
+inputs:
+  python-version:
+    description: 'Python version'
+    default: '3.12'
+  repository:
+    description: 'repo to checkout'
+    default: 'WJQSERVER/cromite'
+  ref:
+    description: 'ref to checkout'
+    required: true
+  path:
+    description: 'checkout path'
+    default: 'cromite'
+  swap-size-gb:
+    description: 'swapfile size in GB'
+    default: '30'
+runs:
+  using: "composite"
+  steps:
+    # ---- free disk space (mimic vpday) ----
+    - name: Free Disk Space
+      uses: jlumbroso/free-disk-space@v2
+      with:
+        android: true
+        dotnet: true
+        haskell: true
+        large-packages: true
+        docker-images: true
+        preinstalled-runtimes: false
+        swap-storage: false
+
+    - name: Deep Free Disk Space
+      shell: bash
+      run: |
+        set +e
+        delete_path() {
+          local p="$1"
+          if [ -e "$p" ] || [ -L "$p" ] || sudo test -e "$p" 2>/dev/null; then
+            echo "[DELETE] $p"; sudo rm -rf -- "$p"
+          fi
+        }
+        delete_path /home/packer
+        delete_path /opt/pipelinesagent-cache
+        delete_path /opt/microsoft/msedge
+        delete_path /opt/google/chrome
+        delete_path /usr/lib/firefox
+        delete_path /usr/local/share/chromium
+        delete_path /usr/local/share/edge_driver
+        delete_path /usr/local/share/chromedriver-linux64
+        delete_path /usr/local/share/gecko_driver
+        delete_path /usr/local/share/powershell
+        delete_path /opt/microsoft/powershell
+        delete_path /opt/az
+        delete_path /usr/share/az_*
+        delete_path /usr/local/bin/azcopy
+        delete_path /usr/local/bin/bicep
+        delete_path /usr/bin/kubectl
+        delete_path /usr/local/bin/minikube
+        delete_path /usr/local/bin/packer
+        delete_path /usr/local/bin/helm
+        delete_path /usr/local/bin/kustomize
+        delete_path /usr/local/bin/kind
+        delete_path /usr/local/sessionmanagerplugin
+        delete_path /usr/local/bin/session-manager-plugin
+        delete_path /opt/pipx
+        delete_path /usr/local/aws-cli
+        delete_path /usr/local/aws-sam-cli
+        delete_path /usr/libexec/buildah
+        delete_path /usr/libexec/docker/cli-plugins
+        delete_path /usr/bin/podman
+        delete_path /usr/libexec/podman
+        delete_path /usr/bin/buildah
+        delete_path /usr/bin/skopeo
+        delete_path /usr/lib/podman
+        delete_path /home/linuxbrew
+        delete_path /usr/local/share/vcpkg
+        delete_path /usr/local/bin/stack
+        delete_path /usr/lib/jvm
+        delete_path /home/runner/.rustup
+        delete_path /etc/skel/.rustup
+        delete_path /home/runner/.cargo
+        delete_path /etc/skel/.cargo
+        delete_path /home/runner/.dotnet
+        delete_path /root/.dotnet
+        delete_path /etc/skel/.dotnet
+        delete_path /usr/share/gradle-*
+        delete_path /usr/share/kotlinc
+        delete_path /usr/share/apache-maven-*
+        delete_path /usr/local/bin/cmake
+        delete_path /usr/local/doc/cmake
+        delete_path /usr/local/share/cmake-*
+        delete_path /opt/hostedtoolcache/CodeQL
+        delete_path /opt/hostedtoolcache/Ruby
+        delete_path /opt/hostedtoolcache/copilot-cli
+        delete_path /opt/android  # preinstalled Android SDK; depot_tools will re-fetch what it needs
+        df -h /
+
+    # ---- swap ----
+    - name: Configure Swap Space
+      shell: bash
+      run: |
+        sudo swapoff -a || true
+        sudo rm -f /swapfile /mnt/swapfile
+        SIZE=${{ inputs.swap-size-gb }}
+        if ! sudo fallocate -l "${SIZE}G" /swapfile 2>/dev/null || ! sudo chmod 600 /swapfile || ! sudo mkswap /swapfile || ! sudo swapon /swapfile 2>/dev/null; then
+          echo "fallocate failed; dd fallback"
+          sudo swapoff /swapfile 2>/dev/null || true
+          sudo rm -f /swapfile
+          sudo dd if=/dev/zero of=/swapfile bs=1M count=$((SIZE * 1024)) status=progress
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+        fi
+        free -h; swapon --show
+
+    # ---- system deps ----
+    - name: Install System Dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          git python3 curl lsb-release file xz-utils bzip2 unzip dos2unix wiggle patchutils \
+          curl 7zip zstd tar pkg-config libglib2.0-dev libfuse2t64 libnss3-dev libcups2-dev libpci-dev libdrm-dev libxkbcommon-dev gperf libkrb5-dev \
+          clang clang-format llvm g++ ninja-build gn
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    # ---- checkout this repo ----
+    - name: Checkout WJQSERVER/cromite
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ inputs.repository }}
+        ref: ${{ inputs.ref }}
+        path: ${{ inputs.path }}
+        fetch-depth: 1

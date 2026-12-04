@@ -1,0 +1,64 @@
+name: 'Check NIST database'
+
+# Migrated & adapted from uazo/cromite/.github/workflows/check_nist.yaml
+# Changes: repo -> WJQSERVER/cromite; checkout `.`; actions v4; PR optional.
+
+permissions:
+  issues: write
+  pull-requests: write
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout WJQSERVER/cromite
+        uses: actions/checkout@v4
+        with:
+          repository: 'WJQSERVER/cromite'
+          fetch-depth: 1
+
+      - name: Get data
+        run: |
+          sudo apt update
+          DEBIAN_FRONTEND=noninteractive sudo apt install -y sed
+
+          export HOME=$GITHUB_WORKSPACE
+          cd ~/cromite/tools 2>/dev/null || cd ./tools
+          test -d cves || mkdir -p cves
+          cd cves
+
+          CY=$(date +%Y)
+          for i in $(seq 2020 $CY); do
+            echo "Asking for $i year"
+            docker run --rm --name tapir stratosphereips/tapir:latest \
+               bash -c "python3 tapir.py -y $i libjxl -s" >>libjxl.ansi
+          done
+
+          sed -e 's/\x1b\[[0-9;]*m//g' <libjxl.ansi >libjxl.txt
+          rm libjxl.ansi
+
+      - name: Check differences
+        run: |
+          export HOME=$GITHUB_WORKSPACE
+          cd ~/cromite 2>/dev/null || cd $GITHUB_WORKSPACE
+          CHANGES=0 && git diff --quiet || CHANGES=1
+          echo "CHANGES=$CHANGES" >> $GITHUB_ENV
+          if [[ CHANGES -eq 1 ]]; then
+            git add tools/cves/*.txt || true
+            git diff --name-only --staged || true
+          fi
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v6
+        if: env.CHANGES == '1'
+        with:
+          token: ${{ secrets.CROMITE_PULLS || secrets.GITHUB_TOKEN }}
+          add-paths: tools/cves/*.txt
+          commit-message: 'AUTOMATED - CVE results'
+          title: 'New CVE results'
+          delete-branch: true
+          branch-suffix: short-commit-hash
